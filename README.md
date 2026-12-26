@@ -1,5 +1,9 @@
 # Bulk Crap Uninstaller · Modern UI
 
+**[Download BCUninstaller Modern UI 6.3.0 for Windows x64 (.exe, 65 MiB)](https://github.com/TrueBeastEmperor/Bulk-Crap-Uninstaller-ModernizedUI/releases/download/v6.3.0-modern.1/BCUninstaller-ModernUI-6.3.0-Setup.exe)**
+
+Requires Windows 10 or 11 on an x64 PC. Setup installs Modern UI in a separate folder and includes the .NET 8 Desktop Runtime. The installer is unsigned and has not been tested on Windows. [Release notes and SHA-256 checksum](https://github.com/TrueBeastEmperor/Bulk-Crap-Uninstaller-ModernizedUI/releases/tag/v6.3.0-modern.1)
+
 A Windows desktop fork of [BCUninstaller 6.3](https://github.com/BCUninstaller/Bulk-Crap-Uninstaller) with appearance changes only. Scanning, uninstall commands, cleanup, permissions and the update mechanism follow upstream.
 
 ## Choose your appearance
