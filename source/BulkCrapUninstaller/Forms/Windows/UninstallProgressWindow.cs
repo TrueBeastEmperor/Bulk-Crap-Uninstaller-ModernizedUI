@@ -63,6 +63,7 @@ namespace BulkCrapUninstaller.Forms
         private UninstallProgressWindow()
         {
             InitializeComponent();
+            UiTheme.Attach(this);
 
             Text += " - Bulk Crap Uninstaller";
 

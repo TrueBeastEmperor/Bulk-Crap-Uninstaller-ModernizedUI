@@ -19,6 +19,7 @@ namespace BulkCrapUninstaller.Forms
         public ListLegendWindow()
         {
             InitializeComponent();
+            UiTheme.Attach(this);
 
             listLegend1.CloseRequested += (sender, args) =>
             {

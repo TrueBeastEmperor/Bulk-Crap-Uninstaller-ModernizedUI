@@ -25,6 +25,7 @@ namespace BulkCrapUninstaller.Forms
         public FirstStartBox(bool canExit)
         {
             InitializeComponent();
+            UiTheme.Attach(this);
 
             if (DesignMode) return;
 

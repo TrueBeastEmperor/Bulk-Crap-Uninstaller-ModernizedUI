@@ -32,6 +32,7 @@ namespace BulkCrapUninstaller.Forms
         private FeedbackBox()
         {
             InitializeComponent();
+            UiTheme.Attach(this);
 
             if (DesignMode) return;
 

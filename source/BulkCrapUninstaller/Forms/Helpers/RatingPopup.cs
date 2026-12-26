@@ -17,6 +17,7 @@ namespace BulkCrapUninstaller.Forms
         private RatingPopup()
         {
             InitializeComponent();
+            UiTheme.Attach(this);
         }
 
         public static UninstallerRating ShowRateDialog(Form owner, string applicationName)

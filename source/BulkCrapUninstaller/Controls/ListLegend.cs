@@ -85,7 +85,7 @@ namespace BulkCrapUninstaller.Controls
 
         private void ThisEnabledChanged(object sender, EventArgs e)
         {
-            BackColor = Enabled ? SystemColors.ControlLightLight : SystemColors.Control;
+            BackColor = UiTheme.Modern ? UiTheme.Surface : Enabled ? SystemColors.ControlLightLight : SystemColors.Control;
         }
 
         public event EventHandler CloseRequested;

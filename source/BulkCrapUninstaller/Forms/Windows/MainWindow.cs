@@ -78,6 +78,7 @@ namespace BulkCrapUninstaller.Forms
             Application.DoEvents();
 
             InitializeComponent();
+            UiTheme.Attach(this);
 
             // Setup settings
             _setMan = new SettingTools(Settings.Default.SettingBinder, this);
@@ -86,7 +87,7 @@ namespace BulkCrapUninstaller.Forms
 
             // Finish up setting controls and window, suspend after settings have loaded
             SuspendLayout();
-            ToolStripManager.Renderer = new ToolStripProfessionalRenderer(new StandardSystemColorTable())
+            ToolStripManager.Renderer = UiTheme.Modern ? UiTheme.Renderer : new ToolStripProfessionalRenderer(new StandardSystemColorTable())
             {
                 RoundedEdges = true
             };
@@ -169,6 +170,7 @@ namespace BulkCrapUninstaller.Forms
             Console.WriteLine(MainTitleBarText);
 
             _styleController = new WindowStyleController(this);
+            UiTheme.AddMenu(this, viewToolStripMenuItem, useSystemThemeToolStripMenuItem);
 
             // Initialize the status bar
             toolStripLabelStatus_TextChanged(this, EventArgs.Empty);
@@ -592,8 +594,9 @@ namespace BulkCrapUninstaller.Forms
                 x => x.ToolbarsShowSettings, this);
             settings.Subscribe((x, y) => toolStrip.Visible = y.NewValue,
                 x => x.ToolbarsShowToolbar, this);
-            settings.Subscribe((x, y) => _styleController.SetStyles(y.NewValue),
-                x => x.WindowUseSystemTheme, this);
+            if (!UiTheme.Modern)
+                settings.Subscribe((x, y) => _styleController.SetStyles(y.NewValue),
+                    x => x.WindowUseSystemTheme, this);
             settings.Subscribe((x, y) => statusStrip1.Visible = y.NewValue,
                 x => x.ToolbarsShowStatusbar, this);
 

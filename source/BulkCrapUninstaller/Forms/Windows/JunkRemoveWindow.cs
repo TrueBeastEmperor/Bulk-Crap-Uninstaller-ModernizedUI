@@ -37,6 +37,7 @@ namespace BulkCrapUninstaller.Forms
         public JunkRemoveWindow(IEnumerable<IJunkResult> junk)
         {
             InitializeComponent();
+            UiTheme.Attach(this);
 
             Icon = Resources.Icon_Logo;
 

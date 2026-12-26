@@ -33,6 +33,7 @@ namespace BulkCrapUninstaller.Forms
             _appUninstaller = appUninstaller;
 
             InitializeComponent();
+            UiTheme.Attach(this);
 
             if (DesignMode) return;
 

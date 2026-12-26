@@ -25,6 +25,7 @@ namespace BulkCrapUninstaller.Forms
         public PropertiesWindow()
         {
             InitializeComponent();
+            UiTheme.Attach(this);
 
             Icon = Resources.Icon_Logo;
 

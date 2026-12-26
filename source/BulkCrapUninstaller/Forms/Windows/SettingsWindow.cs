@@ -28,6 +28,7 @@ namespace BulkCrapUninstaller.Forms
         public SettingsWindow()
         {
             InitializeComponent();
+            UiTheme.Attach(this);
         }
 
         protected override void OnLoad(EventArgs e)

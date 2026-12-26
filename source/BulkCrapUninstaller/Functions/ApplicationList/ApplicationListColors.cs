@@ -9,6 +9,16 @@ namespace BulkCrapUninstaller.Functions.ApplicationList
 {
     internal class ApplicationListColors
     {
+        public static readonly ApplicationListColors Dark = new(
+            Color.FromArgb(25, 73, 58), Color.FromArgb(31, 62, 99),
+            Color.FromArgb(69, 72, 81), Color.FromArgb(91, 48, 47),
+            Color.FromArgb(69, 49, 96), Color.FromArgb(19, 76, 84));
+
+        public static readonly ApplicationListColors DarkColorBlind = new(
+            Color.FromArgb(102, 36, 36), Color.FromArgb(112, 62, 22),
+            Color.FromArgb(26, 48, 101), Color.FromArgb(33, 82, 110),
+            Color.FromArgb(95, 78, 18), Color.FromArgb(65, 78, 87));
+
         public static ApplicationListColors Normal = new(
             Color.FromArgb(unchecked((int)0xffccffcc)), Color.FromArgb(unchecked((int)0xffbbddff)),
             Color.FromArgb(unchecked((int)0xffE0E0E0)), Color.FromArgb(unchecked((int) 0xffffdbcd)),

@@ -1,10 +1,30 @@
-[![Donate](https://img.shields.io/badge/donate-paypal-brightgreen.svg)](http://klocmansoftware.weebly.com/donate.html)
-[![GitHub release](https://img.shields.io/github/release/klocman/Bulk-Crap-Uninstaller.svg)](https://github.com/Klocman/Bulk-Crap-Uninstaller/releases)
-[![license](https://img.shields.io/github/license/klocman/Bulk-Crap-Uninstaller.svg)](https://github.com/Klocman/Bulk-Crap-Uninstaller/blob/master/Licence.txt)
+# Bulk Crap Uninstaller · Modern UI
 
-### [:warning: Looking for maintainers :warning:](https://github.com/Klocman/Bulk-Crap-Uninstaller/discussions/289)
+A Windows desktop fork of [BCUninstaller 6.3](https://github.com/BCUninstaller/Bulk-Crap-Uninstaller) with appearance changes only. Scanning, uninstall commands, cleanup, permissions and the update mechanism follow upstream.
 
-# Bulk Crap Uninstaller
+## Choose your appearance
+
+Open **View → Appearance**, choose a theme or font, then close BCUninstaller normally and reopen it. The app saves your choices with the existing portable settings. The new menu uses English labels.
+
+| Theme | What changes |
+| --- | --- |
+| Follow Windows (default) | Reads the Windows app color preference at launch. |
+| Light | Dark text, white lists and pale blue-gray panels. |
+| Dark | Dark slate panels with light text, blue selections and color-coded rows matched to the legend and treemap. |
+| Classic | Restores upstream styling and the original **View → Use system theme** option. |
+
+**Choose font** opens the Windows font picker for the interface (8–16 pt). **Reset font** restores Segoe UI 10 pt in the modern themes or the original default in Classic. Large fonts can crowd fixed-size dialogs. Windows High Contrast takes precedence over modern colors. System dialogs, helper programs and some native controls retain Windows styling.
+
+## Build this fork
+
+On Windows, install Visual Studio 2022 with the .NET desktop and C++ desktop workloads, the .NET 8 SDK and a Windows SDK. From a Visual Studio Developer Command Prompt in the repository root, run `publish.bat`. The project uses Windows COM references and requires the Visual Studio version of MSBuild. See the [Windows build workflow](.github/workflows/ci.yaml) for individual build steps.
+
+The links below point to upstream builds. Installing an upstream update can replace this fork’s interface.
+
+---
+
+## About the upstream project
+
 Bulk Crap Uninstaller (or BCUninstaller) is a free (as in speech) program uninstaller. It excels at removing large amounts of applications with minimal user input. It can clean up leftovers, detect orphaned applications, run uninstallers according to premade lists, and much more! Even though BCU was made with IT pros in mind, it can be used by anyone with a basic understanding of how applications are installed/uninstalled in Windows.
 
 BCU is fully compatible with Windows Store Apps, Steam, Windows Features and has special support for many uninstalling systems (NSIS, InnoSetup, Msiexec, and many other). Check below for a full list of functions.
@@ -15,7 +35,7 @@ Bulk Crap Uninstaller is licensed under Apache 2.0 open source license, and can 
 
 [Read the online documentation](https://htmlpreview.github.io/?https://github.com/Klocman/Bulk-Crap-Uninstaller/blob/master/doc/BCU_manual.html) if you have any questions or issues (the help file included with all releases). If you didn't find an answer to your question, feel free to [open a new issue](https://github.com/Klocman/Bulk-Crap-Uninstaller/issues/new).
 
-## Download
+## Upstream downloads
 You can get the latest version from the releases page. Alternatively you can download it from one of these hosts:
 - [Download from dAppCDN](https://dappcdn.com/download/utilities/bulk-crap-uninstaller)
 - [Download from SourceForge](https://sourceforge.net/projects/bulk-crap-uninstaller/)

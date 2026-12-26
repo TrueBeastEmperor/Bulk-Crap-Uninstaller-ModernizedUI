@@ -15,6 +15,7 @@ namespace BulkCrapUninstaller.Forms
         private NewsPopup()
         {
             InitializeComponent();
+            UiTheme.Attach(this);
 
             if (DesignMode) return;
 

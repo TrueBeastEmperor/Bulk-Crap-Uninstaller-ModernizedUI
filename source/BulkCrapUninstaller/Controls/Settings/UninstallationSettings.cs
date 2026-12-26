@@ -59,7 +59,9 @@ namespace BulkCrapUninstaller.Controls
             sb.Subscribe((sender, args) => checkBoxGenerateStuck.Enabled = args.NewValue, settings => settings.QuietAutomatization, this);
         
             sb.Subscribe(
-                (x, y) => checkBoxSimulate.ForeColor = y.NewValue ? Color.OrangeRed : SystemColors.ControlText,
+                (x, y) => checkBoxSimulate.ForeColor = y.NewValue
+                    ? (UiTheme.Dark ? Color.LightSalmon : Color.OrangeRed)
+                    : (UiTheme.Modern ? UiTheme.Text : SystemColors.ControlText),
                 x => x.AdvancedSimulate, this);
         
             sb.SendUpdates(this);
