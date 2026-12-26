@@ -4,9 +4,9 @@ A Windows desktop fork of [BCUninstaller 6.3](https://github.com/BCUninstaller/B
 
 ## Choose your appearance
 
-Open **View → Appearance** and choose a preset from the color swatches. The preview updates as you edit. Select **Save changes**, close BCUninstaller normally, then reopen it to apply the changes throughout the app.
+Open **View → Appearance**, select **Popular dark**, **Original dark** or **Light presets** in the first dropdown, then choose a palette in the second. The preview updates as you edit. Select **Save changes**, close BCUninstaller normally, then reopen it to apply the changes throughout the app.
 
-Each of the **50 presets** remembers its own edits. You can edit several in one session. **Reset preset** restores only the selected preset. **Cancel** discards all edits from this session.
+Each of the **75 presets** remembers its own edits. You can edit several in one session. **Reset preset** restores only the selected preset. **Cancel** discards all edits from this session.
 
 | Tab | What you can change |
 | --- | --- |
@@ -19,8 +19,22 @@ Each of the **50 presets** remembers its own edits. You can edit several in one 
 
 The contrast indicator warns when preset text, links or selections drop below 4.5∶1. The preview is a sample. Native controls and the separate color-blind palette may render differently.
 
+## Popular dark
+
+The 25 new presets adapt familiar editor palettes for BCUninstaller. They use distinct text, link, selection and panel colors. The six status colors keep their meanings and take a tint from the preset. The color-blind palette stays independent.
+
+| Look | Presets and palette references |
+| --- | --- |
+| Bright accents on charcoal or black | [Dracula and Dracula Black](https://github.com/dracula/dracula-theme), [SynthWave 84](https://github.com/robb0wen/synthwave-vscode) |
+| Soft pastels | [Catppuccin Mocha, Macchiato and Frappé](https://github.com/catppuccin/catppuccin), [Rosé Pine and Rosé Pine Moon](https://github.com/rose-pine/rose-pine-theme) |
+| Cool blues | [Nord](https://github.com/nordtheme/nord), [Tokyo Night, Storm and Moon](https://github.com/folke/tokyonight.nvim), [Night Owl](https://github.com/sdras/night-owl-vscode-theme) |
+| Warm and earthy | [Gruvbox Hard and Soft](https://github.com/morhetz/gruvbox), [Kanagawa Wave and Dragon](https://github.com/rebelot/kanagawa.nvim), [Everforest Hard and Soft](https://github.com/sainnhe/everforest) |
+| Editor and terminal classics | [GitHub Dark and Dimmed](https://github.com/primer/github-vscode-theme), [One Dark](https://github.com/joshdick/onedark.vim), [Solarized Dark](https://github.com/altercation/solarized), [Ayu Dark and Mirage](https://github.com/ayu-theme/ayu-colors) |
+
+These are independent adaptations. The original 50 presets and their saved edits remain available.
+
 <details>
-<summary>Browse all 25 light and 25 dark presets</summary>
+<summary>Browse the original 25 light and 25 dark presets</summary>
 
 | Light preset | Default font | Dark preset | Default font |
 | --- | --- | --- | --- |

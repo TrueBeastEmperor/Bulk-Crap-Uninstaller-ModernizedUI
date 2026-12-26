@@ -12,7 +12,7 @@ namespace BulkCrapUninstaller
     {
         private readonly Dictionary<string, ThemeOptions> _profiles = UiTheme.Profiles();
         private readonly ComboBox _mode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 178 };
-        private readonly ComboBox _themes = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 235, MaxDropDownItems = 14 };
+        private readonly ComboBox _themes = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 269, MaxDropDownItems = 14 };
         private readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
         private readonly Panel _sample = new() { Dock = DockStyle.Fill, AccessibleName = "Appearance preview" };
         private readonly Label _status = new() { AutoSize = true, Padding = new Padding(0, 6, 0, 6) };
@@ -27,10 +27,11 @@ namespace BulkCrapUninstaller
             "Verified", "Unverified", "Invalid", "Orphaned", "Windows features", "Store apps" };
         private string _classicFont = Settings.Default.InterfaceFont;
         private bool _refreshing;
-        private bool Classic => _mode.SelectedIndex == 2;
-        private ThemePreset Preset => _mode.SelectedIndex == 0 ? ThemeCatalog.Resolve("Windows", UiTheme.WindowsDark)
-            : ThemeCatalog.All[Math.Max(0, _themes.SelectedIndex)];
+        private enum Mode { Windows, Popular, Dark, Light, Classic }
+        private Mode Group => (Mode)_mode.SelectedIndex;
+        private bool Classic => Group == Mode.Classic;
         private ThemeOptions Current { get; set; }
+        private ThemePreset Preset => _themes.SelectedItem as ThemePreset ?? ThemeCatalog.Resolve("Windows", UiTheme.WindowsDark);
 
         public AppearanceEditor()
         {
@@ -53,16 +54,16 @@ namespace BulkCrapUninstaller
             Controls.Add(layout);
 
             var top = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(0, 0, 0, 6) };
-            _mode.Items.AddRange(new object[] { "Follow Windows", "Choose a preset", "Classic" });
+            _mode.Items.AddRange(new object[] { "Follow Windows", "Popular dark", "Original dark", "Light presets", "Classic" });
             _mode.AccessibleName = "Appearance mode";
             _themes.AccessibleName = "Theme preset";
             _themes.DrawMode = DrawMode.OwnerDrawFixed;
             _themes.ItemHeight = Font.Height + 8;
             _themes.DrawItem += DrawPreset;
-            foreach (var t in ThemeCatalog.All) _themes.Items.Add((t.Dark ? "Dark" : "Light") + "   ·   " + t.Name);
             var mode = Settings.Default.AppearanceMode;
-            _mode.SelectedIndex = mode == "Windows" ? 0 : mode == "Classic" ? 2 : 1;
-            _themes.SelectedIndex = Array.IndexOf(ThemeCatalog.All, ThemeCatalog.Resolve(mode, UiTheme.WindowsDark));
+            var initial = ThemeCatalog.Resolve(mode, UiTheme.WindowsDark);
+            _mode.SelectedIndex = (int)(mode == "Windows" ? Mode.Windows : mode == "Classic" ? Mode.Classic
+                : ThemeCatalog.PopularDark.Contains(initial) ? Mode.Popular : initial.Dark ? Mode.Dark : Mode.Light);
             top.Controls.AddRange(new Control[] { _mode, _themes, _reset });
             layout.Controls.Add(top, 0, 0);
             layout.SetColumnSpan(top, 2);
@@ -121,12 +122,10 @@ namespace BulkCrapUninstaller
             _sample.AutoScroll = true;
             _sample.Paint += PaintSample;
             _sample.Resize += (_, _) => _sample.Invalidate();
-            _mode.SelectedIndexChanged += (_, _) => SelectTheme();
+            _mode.SelectedIndexChanged += (_, _) => PopulatePresets();
             _themes.SelectedIndexChanged += (_, _) =>
             {
-                if (_refreshing) return;
-                if (_mode.SelectedIndex == 0) _mode.SelectedIndex = 1;
-                else SelectTheme();
+                if (!_refreshing) SelectTheme();
             };
             _reset.Click += (_, _) =>
             {
@@ -138,10 +137,10 @@ namespace BulkCrapUninstaller
             {
                 Settings.Default.ThemeProfiles = JsonSerializer.Serialize(_profiles);
                 Settings.Default.InterfaceFont = _classicFont;
-                Settings.Default.AppearanceMode = Classic ? "Classic" : _mode.SelectedIndex == 0 ? "Windows" : Preset.Name;
+                Settings.Default.AppearanceMode = Classic ? "Classic" : Group == Mode.Windows ? "Windows" : Preset.Name;
                 DialogResult = DialogResult.OK;
             };
-            SelectTheme();
+            PopulatePresets(initial);
             // Keep the editor usable even when the saved palette has very low contrast.
             if (UiTheme.Modern && ThemeOptions.Contrast(UiTheme.Text, UiTheme.Surface) >= 4.5 &&
                 ThemeOptions.Contrast(UiTheme.Text, UiTheme.Canvas) >= 4.5)
@@ -153,9 +152,9 @@ namespace BulkCrapUninstaller
 
         private void DrawPreset(object sender, DrawItemEventArgs e)
         {
-            if (e.Index < 0) return;
+            if (e.Index < 0 || e.Index >= _themes.Items.Count) return;
             e.DrawBackground();
-            var theme = ThemeCatalog.All[e.Index];
+            var theme = (ThemePreset)_themes.Items[e.Index];
             var options = _profiles.GetValueOrDefault(theme.Name) ?? theme.Defaults();
             int size = Math.Max(1, e.Bounds.Height - 8);
             int x = e.Bounds.Left + 4;
@@ -191,10 +190,28 @@ namespace BulkCrapUninstaller
             parent.Controls.Add(row);
         }
 
+        private void PopulatePresets(ThemePreset initial = null)
+        {
+            _refreshing = true;
+            _themes.BeginUpdate();
+            _themes.Items.Clear();
+            var presets = Group switch
+            {
+                Mode.Popular => ThemeCatalog.PopularDark,
+                Mode.Dark => ThemeCatalog.Originals.Where(t => t.Dark).ToArray(),
+                Mode.Light => ThemeCatalog.Originals.Where(t => !t.Dark).ToArray(),
+                _ => new[] { ThemeCatalog.Resolve("Windows", UiTheme.WindowsDark) }
+            };
+            _themes.Items.AddRange(presets);
+            _themes.SelectedIndex = Math.Max(0, Array.IndexOf(presets, initial));
+            _themes.Enabled = Group != Mode.Windows;
+            _themes.EndUpdate();
+            SelectTheme();
+        }
+
         private void SelectTheme()
         {
             _refreshing = true;
-            if (_mode.SelectedIndex == 0) _themes.SelectedIndex = Array.IndexOf(ThemeCatalog.All, ThemeCatalog.Resolve("Windows", UiTheme.WindowsDark));
             _themes.Visible = !Classic;
             Current = _profiles.GetValueOrDefault(Preset.Name) ?? Preset.Defaults();
             _sizes[0].Value = Current.RowPadding;

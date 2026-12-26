@@ -7,17 +7,17 @@ using BulkCrapUninstaller.Functions.ApplicationList;
 
 namespace BulkCrapUninstaller
 {
-    internal sealed record ThemePreset(string Name, bool Dark, string Typeface, int Background, int Panel, int Link, int Selection)
+    internal sealed record ThemePreset(string Name, bool Dark, string Typeface, int Background, int Panel, int Link, int Selection, int? Foreground = null)
     {
         public override string ToString() => Name;
 
         public ThemeOptions Defaults()
         {
             var surface = ThemeOptions.Rgb(Panel);
-            var text = ThemeOptions.Rgb(Dark ? 0xEDF2FA : 0x0A101A);
+            var text = ThemeOptions.Rgb(Foreground ?? (Dark ? 0xEDF2FA : 0x0A101A));
             var link = ThemeOptions.Rgb(Link);
             var categories = Dark ? ApplicationListColors.Dark : ApplicationListColors.Normal;
-            return new ThemeOptions
+            var options = new ThemeOptions
             {
                 Colors = new[] { Background, Panel, text.ToArgb() & 0xFFFFFF, Link, Selection,
                     ThemeOptions.Blend(surface, link, Dark ? 24 : 13),
@@ -26,6 +26,15 @@ namespace BulkCrapUninstaller
                     categories.InvalidColor.ToArgb() & 0xFFFFFF, categories.UnregisteredColor.ToArgb() & 0xFFFFFF,
                     categories.WindowsFeatureColor.ToArgb() & 0xFFFFFF, categories.WindowsStoreAppColor.ToArgb() & 0xFFFFFF }
             };
+
+            // Keep the six familiar status hues while adapting them to each dark surface.
+            if (Foreground.HasValue && Dark)
+            {
+                options.Colors[(int)Tone.Hover] = ThemeOptions.Blend(surface, link, 15);
+                for (int i = (int)Tone.Verified; i <= (int)Tone.Store; i++)
+                    options.Colors[i] = ThemeOptions.Blend(ThemeOptions.Rgb(options.Colors[i]), surface, 24);
+            }
+            return options;
         }
     }
 
@@ -81,7 +90,7 @@ namespace BulkCrapUninstaller
 
     internal static class ThemeCatalog
     {
-        internal static readonly ThemePreset[] All =
+        internal static readonly ThemePreset[] Originals =
         {
             new("Light", false, "Segoe UI", 0xF1F5FA, 0xFFFFFF, 0x0059A9, 0x125DAB),
             new("Porcelain", false, "Calibri", 0xEBEFF3, 0xFCFCFF, 0x354C78, 0x455A80),
@@ -134,6 +143,38 @@ namespace BulkCrapUninstaller
             new("Velvet", true, "Trebuchet MS", 0x1C1223, 0x332139, 0xE3B7FA, 0x72428A),
             new("OLED", true, "Consolas", 0x000000, 0x090909, 0x60F7FF, 0x004DB5)
         };
+
+        // Independent adaptations for WinForms. Palette references are linked in the README.
+        internal static readonly ThemePreset[] PopularDark =
+        {
+            new("Dracula", true, "Segoe UI", 0x21222C, 0x282A36, 0xBD93F9, 0xFF79C6, 0xF8F8F2),
+            new("Catppuccin Mocha", true, "Segoe UI", 0x181825, 0x1E1E2E, 0xCBA6F7, 0x89B4FA, 0xCDD6F4),
+            new("Catppuccin Macchiato", true, "Calibri", 0x1E2030, 0x24273A, 0x8BD5CA, 0xF5BDE6, 0xCAD3F5),
+            new("Catppuccin Frappé", true, "Tahoma", 0x292C3C, 0x303446, 0x99D1DB, 0xCA9EE6, 0xC6D0F5),
+            new("Tokyo Night", true, "Segoe UI", 0x16161E, 0x1A1B26, 0x7AA2F7, 0xBB9AF7, 0xC0CAF5),
+            new("Tokyo Night Storm", true, "Calibri", 0x1F2335, 0x24283B, 0x7DCFFF, 0x7AA2F7, 0xC0CAF5),
+            new("Tokyo Night Moon", true, "Consolas", 0x1E2030, 0x222436, 0xC099FF, 0x82AAFF, 0xC8D3F5),
+            new("Nord", true, "Segoe UI", 0x242933, 0x2E3440, 0x88C0D0, 0x81A1C1, 0xECEFF4),
+            new("Gruvbox Hard", true, "Consolas", 0x161A1B, 0x1D2021, 0xFABD2F, 0xB8BB26, 0xEBDBB2),
+            new("Gruvbox Soft", true, "Trebuchet MS", 0x282828, 0x32302F, 0x8EC07C, 0xFE8019, 0xFBF1C7),
+            new("Solarized Dark", true, "Consolas", 0x002B36, 0x073642, 0x5ED5CA, 0xE2B440, 0xEEE8D5),
+            new("Rosé Pine", true, "Georgia", 0x191724, 0x1F1D2E, 0xEBBCBA, 0xC4A7E7, 0xE0DEF4),
+            new("Rosé Pine Moon", true, "Segoe UI", 0x232136, 0x2A273F, 0x9CCFD8, 0xEA9A97, 0xE0DEF4),
+            new("Kanagawa Wave", true, "Cambria", 0x16161D, 0x1F1F28, 0x7FB4CA, 0xE6C384, 0xDCD7BA),
+            new("Kanagawa Dragon", true, "Consolas", 0x12120F, 0x181616, 0x8BA4B0, 0xC4B28A, 0xD2CBB9),
+            new("Everforest Hard", true, "Verdana", 0x1E2326, 0x272E33, 0xA7C080, 0x83C092, 0xD3C6AA),
+            new("Everforest Soft", true, "Calibri", 0x293136, 0x333C43, 0xB8D598, 0xE6B783, 0xE6DCC6),
+            new("One Dark", true, "Segoe UI", 0x21252B, 0x282C34, 0x61AFEF, 0xC678DD, 0xD3D7DF),
+            new("GitHub Dark", true, "Segoe UI", 0x010409, 0x0D1117, 0x58A6FF, 0x388BFD, 0xE6EDF3),
+            new("GitHub Dimmed", true, "Arial", 0x1C2128, 0x22272E, 0x6CB6FF, 0x539BF5, 0xCDD9E5),
+            new("Ayu Dark", true, "Tahoma", 0x080B0F, 0x0B0E14, 0xFFB454, 0xE6B450, 0xD8DEE9),
+            new("Ayu Mirage", true, "Calibri", 0x171B24, 0x1F2430, 0x73D0FF, 0xFFCC66, 0xD9D7CE),
+            new("Night Owl", true, "Consolas", 0x000B17, 0x011627, 0x82AAFF, 0x7FDBCA, 0xD6DEEB),
+            new("SynthWave 84", true, "Trebuchet MS", 0x1A1429, 0x262335, 0x36F9F6, 0xFF7EDB, 0xF8F3FF),
+            new("Dracula Black", true, "Segoe UI", 0x000000, 0x101017, 0x50FA7B, 0xBD93F9, 0xF8F8F2)
+        };
+
+        internal static readonly ThemePreset[] All = Originals.Concat(PopularDark).ToArray();
 
         internal static ThemePreset Resolve(string mode, bool windowsDark) =>
             All.FirstOrDefault(x => x.Name == mode) ?? All.First(x => x.Dark == (mode == "Windows" && windowsDark));

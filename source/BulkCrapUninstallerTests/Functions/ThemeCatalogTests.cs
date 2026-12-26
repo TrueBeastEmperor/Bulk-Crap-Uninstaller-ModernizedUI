@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Text.Json;
 using BulkCrapUninstaller;
+using BulkCrapUninstaller.Functions.ApplicationList;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace BulkCrapUninstallerTests.Functions
@@ -12,15 +13,21 @@ namespace BulkCrapUninstallerTests.Functions
         public void PresetsAreDistinctAndReadable()
         {
             var themes = ThemeCatalog.All;
-            Assert.AreEqual(25, themes.Count(t => t.Dark));
+            Assert.AreEqual(50, themes.Count(t => t.Dark));
+            Assert.AreEqual(25, ThemeCatalog.PopularDark.Length);
+            Assert.IsTrue(ThemeCatalog.PopularDark.All(t => t.Dark));
             Assert.AreEqual(25, themes.Count(t => !t.Dark));
-            Assert.AreEqual(50, themes.Select(t => t.Name).Distinct().Count());
-            Assert.AreEqual(50, themes.Select(t => (t.Background, t.Panel, t.Link)).Distinct().Count());
+            Assert.AreEqual(75, themes.Select(t => t.Name).Distinct().Count());
+            Assert.AreEqual(75, themes.Select(t => (t.Background, t.Panel, t.Link)).Distinct().Count());
             foreach (var theme in themes)
             {
                 var defaults = theme.Defaults();
                 Assert.IsTrue(defaults.Valid(), theme.Name);
                 Assert.IsTrue(defaults.MinimumContrast() >= 4.5, theme.Name);
+                var accessible = theme.Dark ? ApplicationListColors.DarkColorBlind : ApplicationListColors.ColorBlind;
+                foreach (var color in new[] { accessible.VerifiedColor, accessible.UnverifiedColor, accessible.InvalidColor,
+                    accessible.UnregisteredColor, accessible.WindowsFeatureColor, accessible.WindowsStoreAppColor })
+                    Assert.IsTrue(ThemeOptions.Contrast(defaults[Tone.Text], color) >= 4.5, theme.Name);
                 Assert.AreEqual(theme, ThemeCatalog.Resolve(theme.Name, !theme.Dark));
             }
         }
