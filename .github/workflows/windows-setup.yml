@@ -1,0 +1,39 @@
+name: Windows setup and appearance
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installed:
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [launch, appearance, main]
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install published EXE and prepare Windows checks
+        shell: powershell
+        run: ./tests/windows/install.ps1 -AppearanceOnly:('${{ matrix.check }}' -ne 'launch')
+      - name: Verify installed controls and appearance settings
+        if: matrix.check != 'launch'
+        shell: pwsh
+        run: |
+          $dir = "$env:ProgramFiles\BCUninstaller Modern UI"
+          if ((Get-FileHash "$dir\BCUninstaller.dll").Hash -ne '9a4edaa3315786035bf8db11ce8abf31111476b76381e76e4445d1a19b499138') { throw 'Incorrect installed UI assembly' }
+          dotnet build tests/windows -c Release -o "$env:RUNNER_TEMP/probe"
+          if ($LASTEXITCODE) { throw 'Probe build failed' }
+          $cases = if ('${{ matrix.check }}' -eq 'main') { 78 } else { 0..77 }
+          foreach ($i in $cases) {
+            dotnet "$env:RUNNER_TEMP/probe/AppearanceProbe.dll" $dir $i 2>&1 | Tee-Object -FilePath evidence/results.txt -Append
+            if ($LASTEXITCODE) { throw "Probe failed at step $i" }
+          }
+      - name: Collect evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-setup-${{ matrix.check }}
+          path: evidence/

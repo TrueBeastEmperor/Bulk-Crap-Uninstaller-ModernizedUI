@@ -920,7 +920,7 @@ namespace BrightIdeasSoftware {
         /// </summary>
         /// <returns>The background color of the subitem</returns>
         public virtual Color GetBackgroundColor() {
-            if (!ListView.Enabled)
+            if (!ListView.Enabled && ListView.BackColor.IsSystemColor)
                 return SystemColors.Control;
 
             if (IsItemSelected && !ListView.UseTranslucentSelection && ListView.FullRowSelect)

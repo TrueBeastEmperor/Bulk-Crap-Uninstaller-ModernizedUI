@@ -449,6 +449,16 @@ namespace BrightIdeasSoftware {
             }
 
             base.WndProc(ref m);
+            // The common control paints the unused area beyond the last column separately.
+            if (m.Msg == 0x000F && ListView.HeaderFormatStyle?.Normal is { } style &&
+                !style.BackColor.IsEmpty && !ListView.IsDisposed && !ListView.RightToLeftLayout) {
+                int end = 0;
+                foreach (ColumnHeader column in ListView.Columns) end += column.Width;
+                using var graphics = Graphics.FromHwnd(Handle);
+                using var fill = new SolidBrush(style.BackColor);
+                var bounds = graphics.VisibleClipBounds;
+                if (end < bounds.Right) graphics.FillRectangle(fill, end, 0, bounds.Right - end, bounds.Height);
+            }
         }
 
         private bool HandleReflectNotify(ref Message m)

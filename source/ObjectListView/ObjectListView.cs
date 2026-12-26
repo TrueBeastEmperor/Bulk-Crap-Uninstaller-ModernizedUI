@@ -6402,6 +6402,33 @@ namespace BrightIdeasSoftware
 
         private readonly IntPtr minusOne = new(-1);
 
+        // Comctl32 ignores clrText for themed group headings. Repaint the title
+        // inside its native rectangle, leaving expand buttons and hit testing intact.
+        private void DrawThemedGroupTitles(Graphics graphics)
+        {
+            if (!ShowGroups || OLVGroups == null || ForeColor.IsSystemColor || View != View.Details)
+                return;
+
+            const int getGroupRect = 0x1000 + 98;
+            const int groupHeader = 1;
+            using var background = new SolidBrush(BackColor);
+            foreach (var group in OLVGroups)
+            {
+                if (string.IsNullOrEmpty(group.Header)) continue;
+                var rect = new NativeMethods.RECT { top = groupHeader };
+                if (NativeMethods.SendMessageRECT(Handle, getGroupRect, group.GroupId, ref rect) == IntPtr.Zero)
+                    continue;
+                var area = Rectangle.FromLTRB(rect.left, rect.top, Math.Min(ClientSize.Width, rect.right) - LogicalToDeviceUnits(30), rect.bottom);
+                if (area.Width <= 0 || area.Height <= 0 || !graphics.IsVisible(area)) continue;
+                graphics.FillRectangle(background, area);
+                area.Inflate(-LogicalToDeviceUnits(7), 0);
+                if (area.Width > 0)
+                    TextRenderer.DrawText(graphics, group.Header, Font, area, ForeColor,
+                        TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                        TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            }
+        }
+
         /// <summary>
         /// Handle the Custom draw series of notifications
         /// </summary>
@@ -6447,16 +6474,6 @@ namespace BrightIdeasSoftware
             // Ignore drawing of group items
             if (nmcustomdraw.dwItemType == 1)
             {
-                // This is the basis of an idea about how to owner draw group headers
-
-                //nmcustomdraw.clrText = ColorTranslator.ToWin32(Color.DeepPink);
-                //nmcustomdraw.clrFace = ColorTranslator.ToWin32(Color.DeepPink);
-                //nmcustomdraw.clrTextBk = ColorTranslator.ToWin32(Color.DeepPink);
-                //Marshal.StructureToPtr(nmcustomdraw, m.LParam, false);
-                //using (Graphics g = Graphics.FromHdc(nmcustomdraw.nmcd.hdc)) {
-                //    g.DrawRectangle(Pens.Red, Rectangle.FromLTRB(nmcustomdraw.rcText.left, nmcustomdraw.rcText.top, nmcustomdraw.rcText.right, nmcustomdraw.rcText.bottom));
-                //}
-                //m.Result = (IntPtr)((int)m.Result | CDRF_SKIPDEFAULT);
                 return true;
             }
 
@@ -6496,6 +6513,7 @@ namespace BrightIdeasSoftware
                         // Draw our overlays after everything has been drawn
                         using (Graphics g = Graphics.FromHdc(nmcustomdraw.nmcd.hdc))
                         {
+                            DrawThemedGroupTitles(g);
                             DrawAllDecorations(g, drawnItems);
                         }
                     }

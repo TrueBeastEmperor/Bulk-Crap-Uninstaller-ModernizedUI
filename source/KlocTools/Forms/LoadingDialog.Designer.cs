@@ -31,10 +31,10 @@ namespace Klocman.Forms
         /// </summary>
         private void InitializeComponent()
         {
-            progressBar = new ProgressBar();
+            progressBar = new LoadingProgress();
             label1 = new Label();
             panel1 = new Panel();
-            progressBar2 = new ProgressBar();
+            progressBar2 = new LoadingProgress();
             label2 = new Label();
             panel1.SuspendLayout();
             SuspendLayout();

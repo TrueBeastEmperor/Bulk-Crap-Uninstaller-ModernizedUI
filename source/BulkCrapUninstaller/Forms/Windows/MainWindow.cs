@@ -79,6 +79,8 @@ namespace BulkCrapUninstaller.Forms
 
             InitializeComponent();
             UiTheme.Attach(this);
+            splashScreen1.StyleSplash = ModernChrome.Splash;
+            LoadingDialog.ApplyAppearance = ModernChrome.Loading;
 
             // Setup settings
             _setMan = new SettingTools(Settings.Default.SettingBinder, this);
@@ -594,8 +596,7 @@ namespace BulkCrapUninstaller.Forms
                 x => x.ToolbarsShowSettings, this);
             settings.Subscribe((x, y) => toolStrip.Visible = y.NewValue,
                 x => x.ToolbarsShowToolbar, this);
-            if (!UiTheme.Modern)
-                settings.Subscribe((x, y) => _styleController.SetStyles(y.NewValue),
+            settings.Subscribe((x, y) => { if (!UiTheme.Modern) _styleController.SetStyles(y.NewValue); },
                     x => x.WindowUseSystemTheme, this);
             settings.Subscribe((x, y) => statusStrip1.Visible = y.NewValue,
                 x => x.ToolbarsShowStatusbar, this);
@@ -857,6 +858,17 @@ namespace BulkCrapUninstaller.Forms
             settingsSidebarPanel.Width = propertiesSidebar.GetSuggestedWidth() +
                 settingsSidebarPanel.Padding.Left +
                 settingsSidebarPanel.Padding.Right;
+        }
+
+        internal void RefreshAppearance()
+        {
+            useSystemThemeToolStripMenuItem.Available = !UiTheme.Modern;
+            _styleController.SetStyles(!UiTheme.Modern && Settings.Default.WindowUseSystemTheme);
+            UiTheme.Apply(this);
+            UiTheme.Apply(_listLegendWindow);
+            _listLegendWindow.ListLegend.UpdateColors();
+            settingsSidebarPanel.Width = propertiesSidebar.GetSuggestedWidth() + settingsSidebarPanel.Padding.Horizontal;
+            UpdateTreeMap(this, EventArgs.Empty);
         }
 
         private void SetupAndShowLegendWindow()

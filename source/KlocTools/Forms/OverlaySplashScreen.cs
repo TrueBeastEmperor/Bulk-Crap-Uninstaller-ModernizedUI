@@ -6,6 +6,7 @@ namespace Klocman.Forms
 {
     internal partial class OverlaySplashScreen : Form
     {
+        internal PictureBox Picture => startupSplashPictureBox;
         private readonly Form _owner;
         private bool _faded;
 

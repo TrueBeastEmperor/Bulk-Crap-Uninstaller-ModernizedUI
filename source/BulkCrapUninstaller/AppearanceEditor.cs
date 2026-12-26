@@ -18,7 +18,10 @@ namespace BulkCrapUninstaller
         private readonly Label _status = new() { AutoSize = true, Padding = new Padding(0, 6, 0, 6) };
         private readonly Button _reset = new() { Text = "Reset preset", AutoSize = true };
         private readonly Button[] _colors = new Button[Enum.GetValues<Tone>().Length];
-        private readonly Button[] _fonts = new Button[4];
+        private readonly ComboBox[] _families = new ComboBox[4];
+        private readonly NumericUpDown[] _points = new NumericUpDown[4];
+        private readonly CheckBox[] _bold = new CheckBox[4], _italic = new CheckBox[4];
+        private readonly Button[] _resetFont = new Button[4];
         private readonly NumericUpDown[] _sizes = new NumericUpDown[4];
         private readonly CheckBox _lines = new() { Text = "Grid lines", AutoSize = true };
         private readonly CheckBox _stripes = new() { Text = "Alternate row shading", AutoSize = true };
@@ -42,8 +45,8 @@ namespace BulkCrapUninstaller
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
             Font = SystemFonts.MessageBoxFont;
-            ClientSize = new Size(800, 548);
-            MinimumSize = new Size(640, 470);
+            ClientSize = new Size(852, 602);
+            MinimumSize = new Size(690, 480);
             var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 2, RowCount = 4 };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
@@ -72,9 +75,9 @@ namespace BulkCrapUninstaller
             layout.Controls.Add(_status, 0, 2);
             layout.SetColumnSpan(_status, 2);
             var bottom = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
-            var save = new Button { Text = "Save changes", AutoSize = true };
+            var save = new Button { Text = "Apply changes", AutoSize = true };
             var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
-            bottom.Controls.AddRange(new Control[] { save, cancel, Caption("Applies next launch") });
+            bottom.Controls.AddRange(new Control[] { save, cancel, Caption("Applies immediately on save") });
             layout.Controls.Add(bottom, 0, 3);
             layout.SetColumnSpan(bottom, 2);
             AcceptButton = save;
@@ -98,15 +101,33 @@ namespace BulkCrapUninstaller
                 Row(i < 7 ? colors : labels, _names[i], button);
             }
             labels.Controls.Add(Caption("Color-blind mode uses its own category colors."));
-            for (int i = 0; i < _fonts.Length; i++)
+            var names = FontFamily.Families.Select(f => f.Name).Distinct().OrderBy(n => n).ToArray();
+            for (int i = 0; i < _families.Length; i++)
             {
                 int index = i;
-                var button = _fonts[i] = new Button { Width = 178, Height = 36, AutoEllipsis = true, AccessibleName = _roles[i] };
-                button.Click += (_, _) => PickFont(index);
-                var reset = new Button { Text = "Reset", AutoSize = true, AccessibleName = "Reset " + _roles[i] };
+                var family = _families[i] = new ComboBox { Width = 194, DropDownStyle = ComboBoxStyle.DropDownList,
+                    AccessibleName = _roles[i] + " font", AutoCompleteSource = AutoCompleteSource.ListItems, AutoCompleteMode = AutoCompleteMode.SuggestAppend };
+                family.Items.AddRange(names);
+                var points = _points[i] = new NumericUpDown { Width = 65, Minimum = 8, Maximum = 16, DecimalPlaces = 1,
+                    Increment = .5m, AccessibleName = _roles[i] + " point size" };
+                var bold = _bold[i] = new CheckBox { Text = "Bold", AutoSize = true, AccessibleName = _roles[i] + " bold" };
+                var italic = _italic[i] = new CheckBox { Text = "Italic", AutoSize = true, AccessibleName = _roles[i] + " italic" };
+                var reset = _resetFont[i] = new Button { Text = "Reset", Width = 78, Height = 30, AccessibleName = "Reset " + _roles[i] };
                 reset.Click += (_, _) => SetFontChoice(index, "");
                 fonts.Controls.Add(Caption(_roles[i]));
-                Row(fonts, null, button, reset);
+                Row(fonts, null, family, points, Caption("pt"));
+                Row(fonts, null, bold, italic, reset);
+                void UpdateFont(object sender, EventArgs args)
+                {
+                    if (_refreshing || family.SelectedItem == null) return;
+                    var style = (bold.Checked ? FontStyle.Bold : 0) | (italic.Checked ? FontStyle.Italic : 0);
+                    using var selected = new Font((string)family.SelectedItem, (float)points.Value, style);
+                    SetFontChoice(index, new FontConverter().ConvertToInvariantString(selected));
+                }
+                family.SelectedIndexChanged += UpdateFont;
+                points.ValueChanged += UpdateFont;
+                bold.CheckedChanged += UpdateFont;
+                italic.CheckedChanged += UpdateFont;
             }
 
             var sizes = new[] { ("Row padding", 32), ("Header padding", 24), ("Toolbar padding", 12), ("Button border", 4) };
@@ -222,7 +243,8 @@ namespace BulkCrapUninstaller
             _stripes.Checked = Current.Stripes;
             for (int i = 0; i < _tabs.TabCount; i++) _tabs.TabPages[i].Controls[0].Enabled = !Classic || i == 2;
             if (Classic) _tabs.SelectedIndex = 2;
-            for (int i = 1; i < 4; i++) _fonts[i].Parent.Enabled = !Classic;
+            for (int i = 1; i < 4; i++)
+                _families[i].Parent.Enabled = _bold[i].Parent.Enabled = !Classic;
             _refreshing = false;
             RefreshSample();
         }
@@ -252,14 +274,6 @@ namespace BulkCrapUninstaller
             return UiTheme.ReadFont(Current.Fonts[index]) ?? SampleFont(index == 3 ? 2 : 0);
         }
 
-        private void PickFont(int index)
-        {
-            using var initial = SampleFont(index);
-            using var dialog = new FontDialog { Font = initial, MinSize = 8, MaxSize = 16, ShowEffects = false, FontMustExist = true };
-            if (dialog.ShowDialog(this) == DialogResult.OK)
-                SetFontChoice(index, new FontConverter().ConvertToInvariantString(dialog.Font));
-        }
-
         private void SetFontChoice(int index, string value)
         {
             if (Classic) _classicFont = value;
@@ -277,11 +291,16 @@ namespace BulkCrapUninstaller
                 button.ForeColor = ThemeOptions.Contrast(color, Color.White) >= 4.5 ? Color.White : Color.Black;
                 button.Text = $"#{Current.Colors[i]:X6}";
             }
-            for (int i = 0; i < _fonts.Length; i++)
+            _refreshing = true;
+            for (int i = 0; i < _families.Length; i++)
             {
                 using var font = SampleFont(i);
-                _fonts[i].Text = $"{font.Name}  {font.SizeInPoints:0.#} pt" + (font.Bold ? " B" : "") + (font.Italic ? " I" : "");
+                _families[i].SelectedItem = font.Name;
+                _points[i].Value = Math.Clamp((decimal)font.SizeInPoints, 8, 16);
+                _bold[i].Checked = font.Bold;
+                _italic[i].Checked = font.Italic;
             }
+            _refreshing = false;
             double ratio = Current.MinimumContrast();
             _status.Text = SystemInformation.HighContrast ? "Windows High Contrast overrides preset colors."
                 : Classic ? "Classic uses Windows controls and the interface font."

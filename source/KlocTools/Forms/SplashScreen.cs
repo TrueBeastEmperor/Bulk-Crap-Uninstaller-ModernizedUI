@@ -18,6 +18,8 @@ namespace Klocman.Forms
     {
         private OverlaySplashScreen _splash;
 
+        public Action<PictureBox> StyleSplash { get; set; }
+
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
         public Image SplashScreenImage { get; set; }
 
@@ -65,6 +67,7 @@ namespace Klocman.Forms
         {
             _ownerForm.Opacity = 0;
             _splash = new OverlaySplashScreen(_ownerForm, SplashScreenImage);
+            StyleSplash?.Invoke(_splash.Picture);
             _splash.Disposed += (sender, args) => _splash = null;
         }
 

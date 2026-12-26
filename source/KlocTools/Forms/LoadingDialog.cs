@@ -59,6 +59,8 @@ namespace Klocman.Forms
             }
         }
 
+        public static Action<LoadingDialog> ApplyAppearance { get; set; }
+
         public static Form DefaultOwner { get; set; }
 
         public Exception Error { get; private set; }
@@ -95,6 +97,7 @@ namespace Klocman.Forms
 
         protected override void OnLoad(EventArgs e)
         {
+            ApplyAppearance?.Invoke(this);
             base.OnLoad(e);
 
             if (Owner?.Icon != null)

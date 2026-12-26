@@ -28,7 +28,7 @@ namespace BulkCrapUninstaller.Controls
             UpdateColors();
         }
 
-        private void UpdateColors()
+        internal void UpdateColors()
         {
             flowLayoutPanellabelInvalid.BackColor = ApplicationListConstants.Colors.InvalidColor;
             flowLayoutPanellabelOrphaned.BackColor = ApplicationListConstants.Colors.UnregisteredColor;

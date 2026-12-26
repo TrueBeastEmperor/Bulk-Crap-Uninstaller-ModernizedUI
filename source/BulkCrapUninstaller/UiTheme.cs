@@ -1,5 +1,7 @@
-using System.Collections.Generic;
 using BulkCrapUninstaller.Functions.ApplicationList;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using UninstallTools;
 using System;
 using System.Drawing;
 using System.Linq;
@@ -12,27 +14,42 @@ using Microsoft.Win32;
 
 namespace BulkCrapUninstaller
 {
-    // Keep a single palette for the session, including dialogs opened after a preference change.
+
     internal static class UiTheme
     {
-        private static readonly string Mode = Settings.Default.AppearanceMode;
-        internal static readonly bool Modern = !SystemInformation.HighContrast && Mode != "Classic";
-        internal static readonly bool WindowsDark = WindowsUsesDarkApps();
-        private static readonly ThemePreset Preset = ThemeCatalog.Resolve(Mode, WindowsDark);
-        internal static readonly bool Dark = Modern && Preset.Dark;
-        private static readonly ThemeOptions Options = Profiles().GetValueOrDefault(Preset.Name) ?? Preset.Defaults();
-        internal static readonly Color Surface = Options[Tone.Surface];
-        internal static readonly Color Text = Options[Tone.Text];
-        internal static readonly Color Hover = Options[Tone.Hover];
-        internal static readonly Color Edge = Options[Tone.Border];
-        internal static readonly Color Canvas = Options[Tone.Canvas];
-        private static readonly Color Accent = Options[Tone.Accent];
-        internal static readonly ApplicationListColors Categories = Options.Categories();
-        private static readonly Font InterfaceFont = Modern ? ReadFont(Options.Fonts[0], Preset.Typeface) : ReadFont(Settings.Default.InterfaceFont);
-        private static readonly Font MenuFont = Modern ? ReadFont(Options.Fonts[1]) ?? InterfaceFont : InterfaceFont;
-        private static readonly Font ListFont = ReadFont(Options.Fonts[2]) ?? InterfaceFont;
-        private static readonly Font HeaderFont = ReadFont(Options.Fonts[3]) ?? ListFont;
-        internal static readonly ThemeRenderer Renderer = new();
+        internal static bool Modern { get; private set; }
+        internal static bool Dark { get; private set; }
+        internal static bool WindowsDark { get; private set; } = WindowsUsesDarkApps();
+        internal static Color Surface => Modern ? Options[Tone.Surface] : SystemColors.Window;
+        internal static Color Text => Modern ? Options[Tone.Text] : SystemColors.WindowText;
+        internal static Color Hover => Modern ? Options[Tone.Hover] : SystemColors.ControlLight;
+        internal static Color Edge => Modern ? Options[Tone.Border] : SystemColors.ControlDark;
+        internal static Color Canvas => Modern ? Options[Tone.Canvas] : SystemColors.Control;
+        internal static Color Accent => Modern ? Options[Tone.Accent] : SystemColors.HotTrack;
+        internal static Color Muted => ThemeOptions.Rgb(ThemeOptions.Blend(Text, Canvas, 23));
+        internal static ApplicationListColors Categories { get; private set; }
+        private static ThemeOptions Options;
+        private static Font InterfaceFont, MenuFont, ListFont, HeaderFont;
+        internal static ThemeRenderer Renderer { get; private set; }
+        private static readonly ConditionalWeakTable<Control, object> Styled = new();
+
+        static UiTheme() => Reload();
+
+        internal static void Reload()
+        {
+            WindowsDark = WindowsUsesDarkApps();
+            var mode = Settings.Default.AppearanceMode;
+            var preset = ThemeCatalog.Resolve(mode, WindowsDark);
+            Modern = !SystemInformation.HighContrast && mode != "Classic";
+            Dark = Modern && preset.Dark;
+            Options = Modern ? Profiles().GetValueOrDefault(preset.Name) ?? preset.Defaults() : ThemeCatalog.Originals[0].Defaults();
+            Categories = Options.Categories();
+            InterfaceFont = Modern ? ReadFont(Options.Fonts[0], preset.Typeface) : ReadFont(Settings.Default.InterfaceFont);
+            MenuFont = Modern ? ReadFont(Options.Fonts[1]) ?? InterfaceFont : InterfaceFont;
+            ListFont = ReadFont(Options.Fonts[2]) ?? InterfaceFont;
+            HeaderFont = ReadFont(Options.Fonts[3]) ?? ListFont;
+            Renderer = new ThemeRenderer();
+        }
 
         internal static Dictionary<string, ThemeOptions> Profiles()
         {
@@ -88,8 +105,17 @@ namespace BulkCrapUninstaller
             menu.Click += (_, _) =>
             {
                 using var editor = new AppearanceEditor();
-                editor.ShowDialog(owner);
+                if (editor.ShowDialog(owner) != DialogResult.OK) return;
+                ApplyCurrent(owner);
             };
+        }
+
+        internal static void ApplyCurrent(Form owner)
+        {
+            Reload();
+            ToolStripManager.Renderer = Modern ? Renderer : new ToolStripProfessionalRenderer(new Klocman.Forms.Tools.StandardSystemColorTable());
+            if (owner is Forms.MainWindow main) main.RefreshAppearance();
+            else Apply(owner);
         }
 
         internal static void Attach(Form form, bool useThemeFont = true)
@@ -98,20 +124,31 @@ namespace BulkCrapUninstaller
             {
                 form.Font = InterfaceFont;
                 foreach (var strip in form.GetComponents().OfType<ToolStrip>())
-                    strip.Font = MenuFont;
+                    strip.Font = MenuFont ?? Control.DefaultFont;
             }
-            if (!Modern) return;
             if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
             {
                 form.HandleCreated += (_, _) => SetTitleBar(form);
                 if (form.IsHandleCreated) SetTitleBar(form);
             }
-            form.Load += (_, _) =>
+            form.Load += (_, _) => { if (Modern) Apply(form, useThemeFont); };
+        }
+
+        internal static void Apply(Form form, bool useThemeFont = true)
+        {
+            if (form.IsDisposed) return;
+            form.SuspendLayout();
+            try
             {
+                if (useThemeFont) form.Font = InterfaceFont ?? Control.DefaultFont;
+                if (form.IsHandleCreated && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
+                    SetTitleBar(form);
                 Style(form);
                 foreach (var menu in form.GetComponents().OfType<ContextMenuStrip>())
                     Style(menu);
-            };
+            }
+            finally { form.ResumeLayout(true); }
+            form.Invalidate(true);
         }
 
         [DllImport("dwmapi.dll")]
@@ -119,6 +156,11 @@ namespace BulkCrapUninstaller
 
         private static void SetTitleBar(Form form)
         {
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+            {
+                int corners = Modern ? 2 : 0;
+                DwmSetWindowAttribute(form.Handle, 33, ref corners, sizeof(int));
+            }
             int dark = Dark ? 1 : 0;
             DwmSetWindowAttribute(form.Handle, OperatingSystem.IsWindowsVersionAtLeast(10, 0, 18985) ? 20 : 19,
                 ref dark, sizeof(int));
@@ -138,42 +180,80 @@ namespace BulkCrapUninstaller
             if (control is Button && control.FindForm() is Forms.RatingPopup)
                 return;
 
+            bool first = !Styled.TryGetValue(control, out _);
+            if (first)
+            {
+                Styled.Add(control, new object());
+                ModernChrome.Bind(control);
+            }
             if (control.ForeColor != Color.OrangeRed && control.ForeColor != Color.LightSalmon)
                 control.ForeColor = Text;
             switch (control)
             {
                 case ToolStrip strip:
-                    strip.Renderer = Renderer;
-                    strip.Font = MenuFont;
+                    if (Modern) strip.Renderer = Renderer;
+                    else strip.RenderMode = ToolStripRenderMode.ManagerRenderMode;
+                    strip.Font = MenuFont ?? Control.DefaultFont;
                     if (strip is not (ToolStripDropDown or StatusStrip))
                         strip.Padding = new Padding(strip.LogicalToDeviceUnits(Options.ToolPadding));
                     strip.BackColor = Surface;
                     strip.GripStyle = ToolStripGripStyle.Hidden;
+                    if (strip is not (MenuStrip or StatusStrip or ToolStripDropDown))
+                    {
+                        strip.ImageScalingSize = new Size(strip.LogicalToDeviceUnits(18), strip.LogicalToDeviceUnits(18));
+                        foreach (ToolStripItem item in strip.Items)
+                            if (item is ToolStripButton) item.Padding = new Padding(strip.LogicalToDeviceUnits(4), 3, strip.LogicalToDeviceUnits(4), 3);
+                    }
                     break;
                 case ObjectListView list:
-                    list.Font = ListFont;
+                    list.Font = ListFont ?? Control.DefaultFont;
                     list.BackColor = Surface;
-                    list.GridLines = Options.GridLines;
+                    list.GridLines = !Modern || Options.GridLines;
                     list.UseAlternatingBackColors = Options.Stripes;
                     list.AlternateRowBackColor = ThemeOptions.Rgb(ThemeOptions.Blend(Surface, Hover, 45));
                     list.BorderStyle = BorderStyle.None;
-                    list.HeaderUsesThemes = false;
+                    list.HeaderUsesThemes = !Modern;
                     var header = new HeaderFormatStyle();
                     header.SetFont(HeaderFont);
-                    list.HeaderMinimumHeight = HeaderFont.Height + list.LogicalToDeviceUnits(Options.HeaderPadding);
+                    list.HeaderMinimumHeight = (HeaderFont ?? list.Font).Height + list.LogicalToDeviceUnits(Options.HeaderPadding);
                     header.SetBackColor(Canvas);
                     header.SetForeColor(Text);
                     header.Hot.BackColor = Hover;
                     header.Pressed.BackColor = Hover;
                     list.HeaderFormatStyle = header;
-                    list.SelectedBackColor = Options[Tone.Selection];
-                    list.SelectedForeColor = Options.SelectionText;
+                    list.SelectedBackColor = Modern ? Options[Tone.Selection] : SystemColors.Highlight;
+                    list.SelectedForeColor = Modern ? Options.SelectionText : SystemColors.HighlightText;
                     list.UnfocusedSelectedBackColor = Hover;
                     list.UnfocusedSelectedForeColor = Text;
-                    list.RowHeight = Math.Max(list.RowHeight, list.Font.Height + list.LogicalToDeviceUnits(Options.RowPadding));
+                    list.RowHeight = Modern ? Math.Clamp(list.Font.Height + list.LogicalToDeviceUnits(Options.RowPadding), 16, 255) : -1;
+                    if (list.HyperlinkStyle != null)
+                    {
+                        list.HyperlinkStyle.Normal.ForeColor = Accent;
+                        list.HyperlinkStyle.Visited.ForeColor = Accent;
+                        list.HyperlinkStyle.Over.ForeColor = Accent;
+                    }
+                    // Leftover rows exist before Load. ObjectListView caches colors on every subitem.
+                    if (!list.VirtualMode)
+                    {
+                        foreach (OLVListItem row in list.Items)
+                        {
+                            var color = row.RowObject is ApplicationUninstallerEntry entry
+                                ? ApplicationListConstants.GetApplicationBackColor(entry) : Color.Empty;
+                            if (color.IsEmpty) color = Options.Stripes && row.Index % 2 == 1 ? list.AlternateRowBackColor : Surface;
+                            row.BackColor = color;
+                            row.ForeColor = Text;
+                            row.Font = list.Font;
+                            foreach (ListViewItem.ListViewSubItem cell in row.SubItems)
+                            {
+                                cell.BackColor = color;
+                                cell.ForeColor = cell is OLVListSubItem sub && !string.IsNullOrEmpty(sub.Url) ? Accent : Text;
+                                cell.Font = list.Font;
+                            }
+                        }
+                    }
                     break;
                 case Button button:
-                    button.FlatStyle = FlatStyle.Flat;
+                    button.FlatStyle = Modern ? FlatStyle.Flat : FlatStyle.Standard;
                     button.BackColor = Surface;
                     button.FlatAppearance.BorderSize = Options.ButtonBorder;
                     button.FlatAppearance.BorderColor = Edge;
@@ -191,16 +271,32 @@ namespace BulkCrapUninstaller
                 case ComboBox combo:
                     combo.FlatStyle = FlatStyle.Flat;
                     combo.BackColor = Surface;
+                    if (first && combo.DropDownStyle == ComboBoxStyle.DropDownList && combo.DrawMode == DrawMode.Normal)
+                    {
+                        combo.DrawMode = DrawMode.OwnerDrawFixed;
+                        combo.DrawItem += (_, e) =>
+                        {
+                            if (e.Index < 0 || e.Index >= combo.Items.Count) return;
+                            bool selected = (e.State & (DrawItemState.Selected | DrawItemState.ComboBoxEdit)) == DrawItemState.Selected;
+                            using var brush = new SolidBrush(selected ? Hover : Surface);
+                            e.Graphics.FillRectangle(brush, e.Bounds);
+                            TextRenderer.DrawText(e.Graphics, combo.GetItemText(combo.Items[e.Index]), e.Font, e.Bounds,
+                                combo.Enabled ? Text : Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                                TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+                            e.DrawFocusRectangle();
+                        };
+                    }
                     break;
                 case TextBoxBase or ListControl or ListView or TreeView or UpDownBase:
                     control.BackColor = Surface;
                     break;
                 case GroupBox group:
-                    group.FlatStyle = FlatStyle.Flat;
+                    group.FlatStyle = Modern ? FlatStyle.Flat : FlatStyle.Standard;
+                    group.BackColor = Modern ? Surface : Canvas;
                     break;
                 case TabControl tabs when tabs.GetType() == typeof(TabControl):
-                    tabs.DrawMode = TabDrawMode.OwnerDrawFixed;
-                    tabs.DrawItem += DrawTab;
+                    tabs.DrawMode = Modern ? TabDrawMode.OwnerDrawFixed : TabDrawMode.Normal;
+                    if (first) tabs.DrawItem += DrawTab;
                     break;
                 case TabPage page:
                     page.UseVisualStyleBackColor = false;
@@ -210,18 +306,23 @@ namespace BulkCrapUninstaller
                     control.BackColor = Canvas;
                     break;
                 default:
-                    if (control.BackColor.IsSystemColor) control.BackColor = Canvas;
+                    if (control is Label && control.Parent is FlowLayoutPanel && control.FindForm() is Forms.ListLegendWindow)
+                        control.BackColor = Color.Transparent;
+                    else if (control is Panel or Label or CheckBox or RadioButton)
+                        control.BackColor = control.Parent?.BackColor ?? Canvas;
+                    else if (control.BackColor.IsSystemColor) control.BackColor = Canvas;
                     break;
             }
             // The native list draws group headings and scroll bars separately from its rows.
-            if (Dark && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763) &&
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763) &&
                 control is ListView or TreeView or TextBoxBase or ListBox)
             {
-                control.HandleCreated += (_, _) => SetWindowTheme(control.Handle, "DarkMode_Explorer", null);
-                if (control.IsHandleCreated) SetWindowTheme(control.Handle, "DarkMode_Explorer", null);
+                if (first) control.HandleCreated += (_, _) => SetWindowTheme(control.Handle, Dark ? "DarkMode_Explorer" : null, null);
+                if (control.IsHandleCreated) SetWindowTheme(control.Handle, Dark ? "DarkMode_Explorer" : null, null);
             }
 
             foreach (Control child in control.Controls) Style(child);
+            if (control is Controls.ListLegend legend) legend.UpdateColors();
         }
 
         private static void DrawTab(object sender, DrawItemEventArgs e)

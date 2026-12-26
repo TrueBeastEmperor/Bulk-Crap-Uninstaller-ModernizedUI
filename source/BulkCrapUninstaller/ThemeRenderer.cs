@@ -8,10 +8,47 @@ namespace BulkCrapUninstaller
     {
         public ThemeRenderer() : base(new Palette()) => RoundedEdges = false;
 
+        protected override void OnRenderItemImage(ToolStripItemImageRenderEventArgs e)
+        {
+            if (!UiTheme.Dark || e.ToolStrip is ToolStripDropDown || e.Item is not ToolStripButton || e.Image == null)
+            {
+                base.OnRenderItemImage(e);
+                return;
+            }
+
+            // Recolor the monochrome command glyphs without changing shared image resources.
+            var ink = e.Item.Enabled ? UiTheme.Text : UiTheme.Muted;
+            using var attributes = new System.Drawing.Imaging.ImageAttributes();
+            attributes.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix
+            {
+                Matrix00 = 0, Matrix11 = 0, Matrix22 = 0,
+                Matrix40 = ink.R / 255f, Matrix41 = ink.G / 255f, Matrix42 = ink.B / 255f
+            });
+            e.Graphics.DrawImage(e.Image, e.ImageRectangle, 0, 0, e.Image.Width, e.Image.Height,
+                GraphicsUnit.Pixel, attributes);
+        }
+
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
-            e.TextColor = e.Item.Enabled ? UiTheme.Text : UiTheme.Dark ? Color.LightSteelBlue : Color.DimGray;
+            if (!e.Item.Enabled)
+            {
+                TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, e.TextRectangle, UiTheme.Muted, e.TextFormat);
+                return;
+            }
+            e.TextColor = UiTheme.Text;
             base.OnRenderItemText(e);
+        }
+
+        protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e)
+        {
+            if (e.Item.Pressed || e.Item.Selected || e.Item is ToolStripButton { Checked: true })
+                ModernChrome.Pill(e.Graphics, new Rectangle(1, 1, e.Item.Width - 2, e.Item.Height - 2), UiTheme.Hover, 7);
+        }
+
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            if (e.Item.Selected || e.Item.Pressed)
+                ModernChrome.Pill(e.Graphics, new Rectangle(1, 1, e.Item.Width - 2, e.Item.Height - 2), UiTheme.Hover, 6);
         }
 
         protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
