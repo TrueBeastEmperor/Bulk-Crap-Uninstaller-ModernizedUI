@@ -12,9 +12,9 @@ namespace BulkCrapUninstaller.Functions.ApplicationList
 {
     internal static class ApplicationListConstants
     {
-        public static ApplicationListColors Colors => UiTheme.Dark
-            ? (Settings.Default.MiscColorblind ? ApplicationListColors.DarkColorBlind : ApplicationListColors.Dark)
-            : (Settings.Default.MiscColorblind ? ApplicationListColors.ColorBlind : ApplicationListColors.Normal);
+        public static ApplicationListColors Colors => Settings.Default.MiscColorblind
+            ? (UiTheme.Dark ? ApplicationListColors.DarkColorBlind : ApplicationListColors.ColorBlind)
+            : (UiTheme.Modern ? UiTheme.Categories : ApplicationListColors.Normal);
 
         public static string GetApplicationCertificateText(ApplicationUninstallerEntry entry)
         {

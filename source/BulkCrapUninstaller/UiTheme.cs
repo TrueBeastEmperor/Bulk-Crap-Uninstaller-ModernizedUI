@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using BulkCrapUninstaller.Functions.ApplicationList;
 using System;
 using System.Drawing;
 using System.Linq;
@@ -15,15 +17,35 @@ namespace BulkCrapUninstaller
     {
         private static readonly string Mode = Settings.Default.AppearanceMode;
         internal static readonly bool Modern = !SystemInformation.HighContrast && Mode != "Classic";
-        internal static readonly bool Dark = Modern && (Mode == "Dark" || Mode == "Windows" && WindowsUsesDarkApps());
-        internal static readonly Color Surface = Dark ? Color.FromArgb(32, 39, 51) : Color.White;
-        internal static readonly Color Text = Dark ? Color.FromArgb(237, 242, 250) : Color.FromArgb(10, 16, 26);
-        internal static readonly Color Hover = Dark ? Color.FromArgb(51, 72, 98) : Color.FromArgb(216, 233, 255);
-        internal static readonly Color Edge = Dark ? Color.FromArgb(84, 100, 122) : Color.FromArgb(171, 187, 206);
-        private static readonly Color Canvas = Dark ? Color.FromArgb(22, 28, 38) : Color.FromArgb(241, 245, 250);
-        private static readonly Color Accent = Dark ? Color.FromArgb(133, 201, 255) : Color.FromArgb(0, 89, 169);
-        private static readonly Font InterfaceFont = ReadFont(Settings.Default.InterfaceFont);
+        internal static readonly bool WindowsDark = WindowsUsesDarkApps();
+        private static readonly ThemePreset Preset = ThemeCatalog.Resolve(Mode, WindowsDark);
+        internal static readonly bool Dark = Modern && Preset.Dark;
+        private static readonly ThemeOptions Options = Profiles().GetValueOrDefault(Preset.Name) ?? Preset.Defaults();
+        internal static readonly Color Surface = Options[Tone.Surface];
+        internal static readonly Color Text = Options[Tone.Text];
+        internal static readonly Color Hover = Options[Tone.Hover];
+        internal static readonly Color Edge = Options[Tone.Border];
+        internal static readonly Color Canvas = Options[Tone.Canvas];
+        private static readonly Color Accent = Options[Tone.Accent];
+        internal static readonly ApplicationListColors Categories = Options.Categories();
+        private static readonly Font InterfaceFont = Modern ? ReadFont(Options.Fonts[0], Preset.Typeface) : ReadFont(Settings.Default.InterfaceFont);
+        private static readonly Font MenuFont = Modern ? ReadFont(Options.Fonts[1]) ?? InterfaceFont : InterfaceFont;
+        private static readonly Font ListFont = ReadFont(Options.Fonts[2]) ?? InterfaceFont;
+        private static readonly Font HeaderFont = ReadFont(Options.Fonts[3]) ?? ListFont;
         internal static readonly ThemeRenderer Renderer = new();
+
+        internal static Dictionary<string, ThemeOptions> Profiles()
+        {
+            var profiles = ThemeCatalog.Load(Settings.Default.ThemeProfiles);
+            if (string.IsNullOrEmpty(Settings.Default.ThemeProfiles) && !string.IsNullOrEmpty(Settings.Default.InterfaceFont))
+            {
+                var old = ThemeCatalog.Resolve(Settings.Default.AppearanceMode, WindowsDark);
+                var options = old.Defaults();
+                options.Fonts[0] = Settings.Default.InterfaceFont;
+                profiles[old.Name] = options;
+            }
+            return profiles;
+        }
 
         private static bool WindowsUsesDarkApps()
         {
@@ -38,7 +60,7 @@ namespace BulkCrapUninstaller
             }
         }
 
-        private static Font ReadFont(string value)
+        internal static Font ReadFont(string value, string fallback = null)
         {
             if (!string.IsNullOrEmpty(value))
             {
@@ -55,47 +77,28 @@ namespace BulkCrapUninstaller
                     // A portable installation may have moved to another computer.
                 }
             }
-            return Modern ? new Font("Segoe UI", 10f) : null;
+            return fallback == null ? null : new Font(fallback, 10f);
         }
 
         internal static void AddMenu(Form owner, ToolStripMenuItem view, ToolStripMenuItem legacy)
         {
             legacy.Available = !Modern;
-            var menu = new ToolStripMenuItem("&Appearance");
+            var menu = new ToolStripMenuItem("&Appearance…");
             view.DropDownItems.Insert(view.DropDownItems.IndexOf(legacy), menu);
-            var settings = Settings.Default;
-            foreach (var mode in new[] { "Windows", "Light", "Dark", "Classic" })
+            menu.Click += (_, _) =>
             {
-                var choice = new ToolStripMenuItem(mode == "Windows" ? "Follow Windows" : mode);
-                choice.Click += (_, _) => settings.AppearanceMode = mode;
-                menu.DropDownOpening += (_, _) => choice.Checked = settings.AppearanceMode == mode;
-                menu.DropDownItems.Add(choice);
-            }
-
-            menu.DropDownItems.Add(new ToolStripSeparator());
-            menu.DropDownItems.Add("Choose &font…", null, (_, _) =>
-            {
-                using var initial = ReadFont(settings.InterfaceFont);
-                using var dialog = new FontDialog
-                {
-                    Font = initial ?? owner.Font,
-                    MinSize = 8, MaxSize = 16, ShowEffects = false, FontMustExist = true
-                };
-                if (dialog.ShowDialog(owner) == DialogResult.OK)
-                    settings.InterfaceFont = new FontConverter().ConvertToInvariantString(dialog.Font);
-            });
-            menu.DropDownItems.Add("Reset font", null, (_, _) => settings.InterfaceFont = string.Empty);
-            menu.DropDownItems.Add(new ToolStripSeparator());
-            menu.DropDownItems.Add(new ToolStripMenuItem("Changes apply on next launch") { Enabled = false });
+                using var editor = new AppearanceEditor();
+                editor.ShowDialog(owner);
+            };
         }
 
-        internal static void Attach(Form form)
+        internal static void Attach(Form form, bool useThemeFont = true)
         {
-            if (InterfaceFont != null)
+            if (useThemeFont && InterfaceFont != null)
             {
                 form.Font = InterfaceFont;
                 foreach (var strip in form.GetComponents().OfType<ToolStrip>())
-                    strip.Font = InterfaceFont;
+                    strip.Font = MenuFont;
             }
             if (!Modern) return;
             if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
@@ -141,28 +144,38 @@ namespace BulkCrapUninstaller
             {
                 case ToolStrip strip:
                     strip.Renderer = Renderer;
+                    strip.Font = MenuFont;
+                    if (strip is not (ToolStripDropDown or StatusStrip))
+                        strip.Padding = new Padding(strip.LogicalToDeviceUnits(Options.ToolPadding));
                     strip.BackColor = Surface;
                     strip.GripStyle = ToolStripGripStyle.Hidden;
                     break;
                 case ObjectListView list:
+                    list.Font = ListFont;
                     list.BackColor = Surface;
+                    list.GridLines = Options.GridLines;
+                    list.UseAlternatingBackColors = Options.Stripes;
+                    list.AlternateRowBackColor = ThemeOptions.Rgb(ThemeOptions.Blend(Surface, Hover, 45));
                     list.BorderStyle = BorderStyle.None;
                     list.HeaderUsesThemes = false;
                     var header = new HeaderFormatStyle();
+                    header.SetFont(HeaderFont);
+                    list.HeaderMinimumHeight = HeaderFont.Height + list.LogicalToDeviceUnits(Options.HeaderPadding);
                     header.SetBackColor(Canvas);
                     header.SetForeColor(Text);
                     header.Hot.BackColor = Hover;
                     header.Pressed.BackColor = Hover;
                     list.HeaderFormatStyle = header;
-                    list.SelectedBackColor = Color.FromArgb(18, 93, 171);
-                    list.SelectedForeColor = Color.White;
+                    list.SelectedBackColor = Options[Tone.Selection];
+                    list.SelectedForeColor = Options.SelectionText;
                     list.UnfocusedSelectedBackColor = Hover;
                     list.UnfocusedSelectedForeColor = Text;
-                    list.RowHeight = Math.Max(list.RowHeight, list.Font.Height + list.LogicalToDeviceUnits(10));
+                    list.RowHeight = Math.Max(list.RowHeight, list.Font.Height + list.LogicalToDeviceUnits(Options.RowPadding));
                     break;
                 case Button button:
                     button.FlatStyle = FlatStyle.Flat;
                     button.BackColor = Surface;
+                    button.FlatAppearance.BorderSize = Options.ButtonBorder;
                     button.FlatAppearance.BorderColor = Edge;
                     button.FlatAppearance.MouseOverBackColor = Hover;
                     break;
@@ -219,7 +232,7 @@ namespace BulkCrapUninstaller
             using var brush = new SolidBrush(selected ? Hover : Surface);
             e.Graphics.FillRectangle(brush, e.Bounds);
             TextRenderer.DrawText(e.Graphics, tabs.TabPages[e.Index].Text, tabs.Font, e.Bounds,
-                selected ? Accent : Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             e.DrawFocusRectangle();
         }
     }

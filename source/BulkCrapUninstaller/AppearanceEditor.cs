@@ -1,0 +1,326 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Text.Json;
+using System.Windows.Forms;
+using BulkCrapUninstaller.Properties;
+
+namespace BulkCrapUninstaller
+{
+    internal sealed class AppearanceEditor : Form
+    {
+        private readonly Dictionary<string, ThemeOptions> _profiles = UiTheme.Profiles();
+        private readonly ComboBox _mode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 178 };
+        private readonly ComboBox _themes = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 235, MaxDropDownItems = 14 };
+        private readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
+        private readonly Panel _sample = new() { Dock = DockStyle.Fill, AccessibleName = "Appearance preview" };
+        private readonly Label _status = new() { AutoSize = true, Padding = new Padding(0, 6, 0, 6) };
+        private readonly Button _reset = new() { Text = "Reset preset", AutoSize = true };
+        private readonly Button[] _colors = new Button[Enum.GetValues<Tone>().Length];
+        private readonly Button[] _fonts = new Button[4];
+        private readonly NumericUpDown[] _sizes = new NumericUpDown[4];
+        private readonly CheckBox _lines = new() { Text = "Grid lines", AutoSize = true };
+        private readonly CheckBox _stripes = new() { Text = "Alternate row shading", AutoSize = true };
+        private readonly string[] _roles = { "Interface", "Menus and toolbars", "List rows", "Column headers" };
+        private readonly string[] _names = { "Background", "Panels and lists", "Text", "Links", "Selection", "Hover", "Borders",
+            "Verified", "Unverified", "Invalid", "Orphaned", "Windows features", "Store apps" };
+        private string _classicFont = Settings.Default.InterfaceFont;
+        private bool _refreshing;
+        private bool Classic => _mode.SelectedIndex == 2;
+        private ThemePreset Preset => _mode.SelectedIndex == 0 ? ThemeCatalog.Resolve("Windows", UiTheme.WindowsDark)
+            : ThemeCatalog.All[Math.Max(0, _themes.SelectedIndex)];
+        private ThemeOptions Current { get; set; }
+
+        public AppearanceEditor()
+        {
+            Text = "Appearance";
+            StartPosition = FormStartPosition.CenterParent;
+            ShowInTaskbar = false;
+            MinimizeBox = false;
+            AutoScaleDimensions = new SizeF(96, 96);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            Font = SystemFonts.MessageBoxFont;
+            ClientSize = new Size(800, 548);
+            MinimumSize = new Size(640, 470);
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 2, RowCount = 4 };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Controls.Add(layout);
+
+            var top = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(0, 0, 0, 6) };
+            _mode.Items.AddRange(new object[] { "Follow Windows", "Choose a preset", "Classic" });
+            _mode.AccessibleName = "Appearance mode";
+            _themes.AccessibleName = "Theme preset";
+            _themes.DrawMode = DrawMode.OwnerDrawFixed;
+            _themes.ItemHeight = Font.Height + 8;
+            _themes.DrawItem += DrawPreset;
+            foreach (var t in ThemeCatalog.All) _themes.Items.Add((t.Dark ? "Dark" : "Light") + "   ·   " + t.Name);
+            var mode = Settings.Default.AppearanceMode;
+            _mode.SelectedIndex = mode == "Windows" ? 0 : mode == "Classic" ? 2 : 1;
+            _themes.SelectedIndex = Array.IndexOf(ThemeCatalog.All, ThemeCatalog.Resolve(mode, UiTheme.WindowsDark));
+            top.Controls.AddRange(new Control[] { _mode, _themes, _reset });
+            layout.Controls.Add(top, 0, 0);
+            layout.SetColumnSpan(top, 2);
+            layout.Controls.Add(_tabs, 0, 1);
+            layout.Controls.Add(_sample, 1, 1);
+            layout.Controls.Add(_status, 0, 2);
+            layout.SetColumnSpan(_status, 2);
+            var bottom = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
+            var save = new Button { Text = "Save changes", AutoSize = true };
+            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
+            bottom.Controls.AddRange(new Control[] { save, cancel, Caption("Applies next launch") });
+            layout.Controls.Add(bottom, 0, 3);
+            layout.SetColumnSpan(bottom, 2);
+            AcceptButton = save;
+            CancelButton = cancel;
+
+            var colors = Page("Colors");
+            var labels = Page("Categories");
+            var fonts = Page("Fonts");
+            var spacing = Page("Layout");
+            for (int i = 0; i < _colors.Length; i++)
+            {
+                int index = i;
+                var button = _colors[i] = new Button { Width = 122, Height = 32, FlatStyle = FlatStyle.Flat, AccessibleName = _names[i] };
+                button.Click += (_, _) =>
+                {
+                    using var picker = new ColorDialog { Color = Current[(Tone)index], FullOpen = true };
+                    if (picker.ShowDialog(this) != DialogResult.OK) return;
+                    Current.Colors[index] = picker.Color.ToArgb() & 0xFFFFFF;
+                    Changed();
+                };
+                Row(i < 7 ? colors : labels, _names[i], button);
+            }
+            labels.Controls.Add(Caption("Color-blind mode uses its own category colors."));
+            for (int i = 0; i < _fonts.Length; i++)
+            {
+                int index = i;
+                var button = _fonts[i] = new Button { Width = 178, Height = 36, AutoEllipsis = true, AccessibleName = _roles[i] };
+                button.Click += (_, _) => PickFont(index);
+                var reset = new Button { Text = "Reset", AutoSize = true, AccessibleName = "Reset " + _roles[i] };
+                reset.Click += (_, _) => SetFontChoice(index, "");
+                fonts.Controls.Add(Caption(_roles[i]));
+                Row(fonts, null, button, reset);
+            }
+
+            var sizes = new[] { ("Row padding", 32), ("Header padding", 24), ("Toolbar padding", 12), ("Button border", 4) };
+            for (int i = 0; i < sizes.Length; i++)
+            {
+                var size = _sizes[i] = new NumericUpDown { Maximum = sizes[i].Item2, Width = 80, AccessibleName = sizes[i].Item1 };
+                Row(spacing, sizes[i].Item1, size);
+                size.ValueChanged += UpdateLayout;
+            }
+            spacing.Controls.AddRange(new Control[] { _lines, _stripes });
+            _lines.CheckedChanged += UpdateLayout;
+            _stripes.CheckedChanged += UpdateLayout;
+            _sample.AutoScroll = true;
+            _sample.Paint += PaintSample;
+            _sample.Resize += (_, _) => _sample.Invalidate();
+            _mode.SelectedIndexChanged += (_, _) => SelectTheme();
+            _themes.SelectedIndexChanged += (_, _) =>
+            {
+                if (_refreshing) return;
+                if (_mode.SelectedIndex == 0) _mode.SelectedIndex = 1;
+                else SelectTheme();
+            };
+            _reset.Click += (_, _) =>
+            {
+                if (Classic) _classicFont = "";
+                else _profiles.Remove(Preset.Name);
+                SelectTheme();
+            };
+            save.Click += (_, _) =>
+            {
+                Settings.Default.ThemeProfiles = JsonSerializer.Serialize(_profiles);
+                Settings.Default.InterfaceFont = _classicFont;
+                Settings.Default.AppearanceMode = Classic ? "Classic" : _mode.SelectedIndex == 0 ? "Windows" : Preset.Name;
+                DialogResult = DialogResult.OK;
+            };
+            SelectTheme();
+            // Keep the editor usable even when the saved palette has very low contrast.
+            if (UiTheme.Modern && ThemeOptions.Contrast(UiTheme.Text, UiTheme.Surface) >= 4.5 &&
+                ThemeOptions.Contrast(UiTheme.Text, UiTheme.Canvas) >= 4.5)
+            {
+                UiTheme.Attach(this, useThemeFont: false);
+                Load += (_, _) => RefreshSample();
+            }
+        }
+
+        private void DrawPreset(object sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0) return;
+            e.DrawBackground();
+            var theme = ThemeCatalog.All[e.Index];
+            var options = _profiles.GetValueOrDefault(theme.Name) ?? theme.Defaults();
+            int size = Math.Max(1, e.Bounds.Height - 8);
+            int x = e.Bounds.Left + 4;
+            foreach (var tone in new[] { Tone.Canvas, Tone.Selection, Tone.Accent })
+            {
+                using var brush = new SolidBrush(options[tone]);
+                e.Graphics.FillRectangle(brush, x, e.Bounds.Top + 4, size, size);
+                x += size + 2;
+            }
+            var bounds = Rectangle.FromLTRB(x + 4, e.Bounds.Top, e.Bounds.Right, e.Bounds.Bottom);
+            TextRenderer.DrawText(e.Graphics, _themes.Items[e.Index].ToString(), e.Font, bounds, e.ForeColor,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+            e.DrawFocusRectangle();
+        }
+
+        private FlowLayoutPanel Page(string title)
+        {
+            var page = new TabPage(title);
+            var body = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false,
+                Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(6) };
+            page.Controls.Add(body);
+            _tabs.TabPages.Add(page);
+            return body;
+        }
+
+        private static Label Caption(string text) => new() { Text = text, AutoSize = true, Padding = new Padding(0, 6, 0, 0) };
+
+        private static void Row(Control parent, string label, params Control[] children)
+        {
+            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+            if (label != null) row.Controls.Add(new Label { Text = label, Width = 137, Height = 29, TextAlign = ContentAlignment.MiddleLeft });
+            row.Controls.AddRange(children);
+            parent.Controls.Add(row);
+        }
+
+        private void SelectTheme()
+        {
+            _refreshing = true;
+            if (_mode.SelectedIndex == 0) _themes.SelectedIndex = Array.IndexOf(ThemeCatalog.All, ThemeCatalog.Resolve("Windows", UiTheme.WindowsDark));
+            _themes.Visible = !Classic;
+            Current = _profiles.GetValueOrDefault(Preset.Name) ?? Preset.Defaults();
+            _sizes[0].Value = Current.RowPadding;
+            _sizes[1].Value = Current.HeaderPadding;
+            _sizes[2].Value = Current.ToolPadding;
+            _sizes[3].Value = Current.ButtonBorder;
+            _lines.Checked = Current.GridLines;
+            _stripes.Checked = Current.Stripes;
+            for (int i = 0; i < _tabs.TabCount; i++) _tabs.TabPages[i].Controls[0].Enabled = !Classic || i == 2;
+            if (Classic) _tabs.SelectedIndex = 2;
+            for (int i = 1; i < 4; i++) _fonts[i].Parent.Enabled = !Classic;
+            _refreshing = false;
+            RefreshSample();
+        }
+
+        private void UpdateLayout(object sender, EventArgs e)
+        {
+            if (_refreshing) return;
+            Current.RowPadding = (int)_sizes[0].Value;
+            Current.HeaderPadding = (int)_sizes[1].Value;
+            Current.ToolPadding = (int)_sizes[2].Value;
+            Current.ButtonBorder = (int)_sizes[3].Value;
+            Current.GridLines = _lines.Checked;
+            Current.Stripes = _stripes.Checked;
+            Changed();
+        }
+
+        private void Changed()
+        {
+            if (!Classic) _profiles[Preset.Name] = Current;
+            RefreshSample();
+        }
+
+        private Font SampleFont(int index)
+        {
+            if (Classic) return UiTheme.ReadFont(_classicFont) ?? (Font)Control.DefaultFont.Clone();
+            if (index == 0) return UiTheme.ReadFont(Current.Fonts[0], Preset.Typeface);
+            return UiTheme.ReadFont(Current.Fonts[index]) ?? SampleFont(index == 3 ? 2 : 0);
+        }
+
+        private void PickFont(int index)
+        {
+            using var initial = SampleFont(index);
+            using var dialog = new FontDialog { Font = initial, MinSize = 8, MaxSize = 16, ShowEffects = false, FontMustExist = true };
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+                SetFontChoice(index, new FontConverter().ConvertToInvariantString(dialog.Font));
+        }
+
+        private void SetFontChoice(int index, string value)
+        {
+            if (Classic) _classicFont = value;
+            else Current.Fonts[index] = value;
+            Changed();
+        }
+
+        private void RefreshSample()
+        {
+            for (int i = 0; i < _colors.Length; i++)
+            {
+                var color = Current[(Tone)i];
+                var button = _colors[i];
+                button.BackColor = color;
+                button.ForeColor = ThemeOptions.Contrast(color, Color.White) >= 4.5 ? Color.White : Color.Black;
+                button.Text = $"#{Current.Colors[i]:X6}";
+            }
+            for (int i = 0; i < _fonts.Length; i++)
+            {
+                using var font = SampleFont(i);
+                _fonts[i].Text = $"{font.Name}  {font.SizeInPoints:0.#} pt" + (font.Bold ? " B" : "") + (font.Italic ? " I" : "");
+            }
+            double ratio = Current.MinimumContrast();
+            _status.Text = SystemInformation.HighContrast ? "Windows High Contrast overrides preset colors."
+                : Classic ? "Classic uses Windows controls and the interface font."
+                : $"{Preset.Name}    ·    Minimum contrast {ratio:F2}∶1" + (ratio < 4.5 ? "    ·    Low contrast. Adjust colors for readability." : "");
+            _themes.Invalidate();
+            _sample.Invalidate();
+        }
+
+        private void PaintSample(object sender, PaintEventArgs e)
+        {
+            if (Current == null) return;
+            var g = e.Graphics;
+            using var body = SampleFont(0);
+            using var menu = SampleFont(1);
+            using var rows = SampleFont(2);
+            using var header = SampleFont(3);
+            if (Classic)
+            {
+                _sample.AutoScrollMinSize = Size.Empty;
+                g.Clear(SystemColors.Control);
+                TextRenderer.DrawText(g, "Classic   ·   Installed applications", body, _sample.ClientRectangle, SystemColors.ControlText);
+                return;
+            }
+
+            g.TranslateTransform(0, _sample.AutoScrollPosition.Y);
+            int Px(int units) => _sample.LogicalToDeviceUnits(units);
+            int y = Px(8), x = Px(10), width = Math.Max(1, _sample.Width - 2 * x);
+            Color text = Current[Tone.Text], surface = Current[Tone.Surface], canvas = Current[Tone.Canvas];
+            g.Clear(canvas);
+            void Line(string title, Font font, Color back, Color fore, int padding, bool grid = false)
+            {
+                var area = new Rectangle(x, y, width, font.Height + Px(padding));
+                using var brush = new SolidBrush(back);
+                g.FillRectangle(brush, area);
+                if (grid && Current.GridLines) ControlPaint.DrawBorder(g, area, Current[Tone.Border], ButtonBorderStyle.Solid);
+                area.Inflate(-Px(8), 0);
+                TextRenderer.DrawText(g, title, font, area, fore, TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.PreserveGraphicsTranslateTransform);
+                y += area.Height;
+            }
+            Line("File      View      Tools      Help", menu, surface, text, 8 + 2 * Current.ToolPadding);
+            Line("Installed applications", body, canvas, text, 14);
+            Line("Application name", header, Current[Tone.Hover], text, Current.HeaderPadding);
+            Line("Calendar", rows, surface, text, Current.RowPadding, true);
+            Line("Notes", rows, Current.Stripes ? ThemeOptions.Rgb(ThemeOptions.Blend(surface, Current[Tone.Hover], 45)) : surface,
+                text, Current.RowPadding, true);
+            Line("Photo editor", rows, Current[Tone.Selection], Current.SelectionText, Current.RowPadding, true);
+            Line("View details", body, canvas, Current[Tone.Accent], 10);
+            var categories = Settings.Default.MiscColorblind
+                ? (Preset.Dark ? Functions.ApplicationList.ApplicationListColors.DarkColorBlind : Functions.ApplicationList.ApplicationListColors.ColorBlind)
+                : Current.Categories();
+            var swatches = new[] { categories.VerifiedColor, categories.UnverifiedColor, categories.InvalidColor,
+                categories.UnregisteredColor, categories.WindowsFeatureColor, categories.WindowsStoreAppColor };
+            for (int i = 0; i < swatches.Length; i++)
+                Line(_names[7 + i], rows, swatches[i], text, 4);
+            _sample.AutoScrollMinSize = new Size(0, y + Px(8));
+        }
+    }
+}

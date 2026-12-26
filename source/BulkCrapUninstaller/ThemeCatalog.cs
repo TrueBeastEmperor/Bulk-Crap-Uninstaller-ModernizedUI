@@ -1,0 +1,156 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Text.Json;
+using BulkCrapUninstaller.Functions.ApplicationList;
+
+namespace BulkCrapUninstaller
+{
+    internal sealed record ThemePreset(string Name, bool Dark, string Typeface, int Background, int Panel, int Link, int Selection)
+    {
+        public override string ToString() => Name;
+
+        public ThemeOptions Defaults()
+        {
+            var surface = ThemeOptions.Rgb(Panel);
+            var text = ThemeOptions.Rgb(Dark ? 0xEDF2FA : 0x0A101A);
+            var link = ThemeOptions.Rgb(Link);
+            var categories = Dark ? ApplicationListColors.Dark : ApplicationListColors.Normal;
+            return new ThemeOptions
+            {
+                Colors = new[] { Background, Panel, text.ToArgb() & 0xFFFFFF, Link, Selection,
+                    ThemeOptions.Blend(surface, link, Dark ? 24 : 13),
+                    ThemeOptions.Blend(surface, text, Dark ? 32 : 30),
+                    categories.VerifiedColor.ToArgb() & 0xFFFFFF, categories.UnverifiedColor.ToArgb() & 0xFFFFFF,
+                    categories.InvalidColor.ToArgb() & 0xFFFFFF, categories.UnregisteredColor.ToArgb() & 0xFFFFFF,
+                    categories.WindowsFeatureColor.ToArgb() & 0xFFFFFF, categories.WindowsStoreAppColor.ToArgb() & 0xFFFFFF }
+            };
+        }
+    }
+
+    internal enum Tone { Canvas, Surface, Text, Accent, Selection, Hover, Border, Verified, Unverified, Invalid, Orphaned, Feature, Store }
+
+    internal sealed class ThemeOptions
+    {
+        public int[] Colors { get; set; }
+        public string[] Fonts { get; set; } = new[] { "", "", "", "" };
+        public int RowPadding { get; set; } = 10;
+        public int HeaderPadding { get; set; } = 8;
+        public int ToolPadding { get; set; } = 2;
+        public int ButtonBorder { get; set; } = 1;
+        public bool GridLines { get; set; }
+        public bool Stripes { get; set; }
+        public Color this[Tone tone] => Rgb(Colors[(int)tone]);
+        [System.Text.Json.Serialization.JsonIgnore]
+        public Color SelectionText => Contrast(this[Tone.Selection], Color.White) >= 4.5 ? Color.White : Color.Black;
+        public ApplicationListColors Categories() => new(this[Tone.Verified], this[Tone.Unverified], this[Tone.Invalid],
+            this[Tone.Orphaned], this[Tone.Feature], this[Tone.Store]);
+
+        internal static Color Rgb(int rgb) => Color.FromArgb(rgb | unchecked((int)0xff000000));
+        internal static int Blend(Color a, Color b, int percent)
+        {
+            int Mix(int x, int y) => (x * (100 - percent) + y * percent) / 100;
+            return (Mix(a.R, b.R) << 16) | (Mix(a.G, b.G) << 8) | Mix(a.B, b.B);
+        }
+
+        internal static double Contrast(Color a, Color b)
+        {
+            static double Linear(double c) => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4);
+            static double L(Color c) => .05 + .2126 * Linear(c.R / 255d) + .7152 * Linear(c.G / 255d) + .0722 * Linear(c.B / 255d);
+            var ratio = L(a) / L(b);
+            return Math.Max(ratio, 1 / ratio);
+        }
+
+        internal double MinimumContrast()
+        {
+            var foreground = this[Tone.Text];
+            var ratios = new List<double> { Contrast(this[Tone.Accent], this[Tone.Canvas]),
+                Contrast(this[Tone.Accent], this[Tone.Surface]), Contrast(this[Tone.Selection], SelectionText) };
+            foreach (var tone in Enum.GetValues<Tone>())
+                if (tone is not (Tone.Text or Tone.Accent or Tone.Selection or Tone.Border))
+                    ratios.Add(Contrast(foreground, this[tone]));
+            return ratios.Min();
+        }
+
+        internal bool Valid() => Colors?.Length == Enum.GetValues<Tone>().Length && Colors.All(c => c is >= 0 and <= 0xffffff)
+            && Fonts?.Length == 4 && Fonts.All(f => f != null && f.Length < 512)
+            && RowPadding is >= 0 and <= 32 && HeaderPadding is >= 0 and <= 24
+            && ToolPadding is >= 0 and <= 12 && ButtonBorder is >= 0 and <= 4;
+    }
+
+    internal static class ThemeCatalog
+    {
+        internal static readonly ThemePreset[] All =
+        {
+            new("Light", false, "Segoe UI", 0xF1F5FA, 0xFFFFFF, 0x0059A9, 0x125DAB),
+            new("Porcelain", false, "Calibri", 0xEBEFF3, 0xFCFCFF, 0x354C78, 0x455A80),
+            new("Linen", false, "Georgia", 0xF2EBDD, 0xFFFBF2, 0x794221, 0x92502D),
+            new("Mint", false, "Verdana", 0xDEF5EB, 0xF6FFFC, 0x006347, 0x007659),
+            new("Lilac", false, "Segoe UI", 0xEEE8FA, 0xFCF9FF, 0x6533A4, 0x7545B5),
+            new("Coral", false, "Trebuchet MS", 0xFCE7E1, 0xFFFAF8, 0xA32D26, 0xB43831),
+            new("Glacier", false, "Tahoma", 0xE0F2FC, 0xF9FDFF, 0x005D7C, 0x006D92),
+            new("Sage", false, "Cambria", 0xE5EFDF, 0xFBFFF8, 0x355D34, 0x467043),
+            new("Buttercream", false, "Calibri", 0xFCF1CA, 0xFFFDF3, 0x744800, 0x825413),
+            new("Rosewater", false, "Segoe UI", 0xFCE6F1, 0xFFFAFD, 0x93205F, 0xAA326D),
+            new("Blueprint", false, "Consolas", 0xE3EBFF, 0xF7FAFF, 0x183E9D, 0x254BB1),
+            new("Sea Glass", false, "Arial", 0xDEF3F2, 0xF8FFFF, 0x005E60, 0x006E72),
+            new("Sandstone", false, "Trebuchet MS", 0xF4E7D6, 0xFFF9F3, 0x804319, 0x965428),
+            new("Orchid", false, "Verdana", 0xF7E6FB, 0xFFFAFF, 0x832191, 0x9438A4),
+            new("Newsprint", false, "Georgia", 0xE8E8E6, 0xFAFAF9, 0x333333, 0x343434),
+            new("Pistachio", false, "Tahoma", 0xEBF4CE, 0xFBFFF0, 0x425D00, 0x536E12),
+            new("Periwinkle", false, "Calibri", 0xE9E9FF, 0xFCFCFF, 0x433A9E, 0x504AB2),
+            new("Cherry", false, "Arial", 0xFAE5E8, 0xFFF8F9, 0x97102C, 0xB51D41),
+            new("Harbor", false, "Segoe UI", 0xE0EBEE, 0xF6FAFB, 0x164F67, 0x265E72),
+            new("Apricot", false, "Cambria", 0xFFEACF, 0xFFFCF5, 0x923900, 0xAD4600),
+            new("Eucalyptus", false, "Calibri", 0xDAEDE7, 0xF4FFFA, 0x155346, 0x226453),
+            new("Silver", false, "Arial", 0xE4E8EF, 0xF8FAFF, 0x384867, 0x485879),
+            new("Honey", false, "Verdana", 0xFFF2D9, 0xFFFFF8, 0x764100, 0x915000),
+            new("Iris", false, "Trebuchet MS", 0xEBE4F6, 0xFAF8FE, 0x57317F, 0x6B4398),
+            new("Ink", false, "Consolas", 0xF6F6F6, 0xFFFFFF, 0x00008B, 0x000000),
+            new("Dark", true, "Segoe UI", 0x161C26, 0x202733, 0x85C9FF, 0x125DAB),
+            new("Midnight", true, "Calibri", 0x090D20, 0x141C35, 0x9FB6FF, 0x405CB6),
+            new("Espresso", true, "Georgia", 0x211713, 0x35241F, 0xFAC697, 0x874D33),
+            new("Evergreen", true, "Verdana", 0x071F18, 0x103329, 0x76E7B5, 0x136B50),
+            new("Amethyst", true, "Segoe UI", 0x1B132B, 0x302043, 0xD6ADFF, 0x7645B4),
+            new("Ember", true, "Trebuchet MS", 0x231415, 0x382023, 0xFFA28E, 0xA23B32),
+            new("Polar Night", true, "Tahoma", 0x0D1D28, 0x163248, 0x80DFFF, 0x116485),
+            new("Pine", true, "Cambria", 0x142017, 0x233326, 0xA9EBA5, 0x37673D),
+            new("Amber Terminal", true, "Consolas", 0x181304, 0x2A210F, 0xFFCA56, 0x875000),
+            new("Mulberry", true, "Segoe UI", 0x25101F, 0x3D1D32, 0xFFAFD9, 0x993068),
+            new("Cobalt", true, "Consolas", 0x061432, 0x102957, 0x86C5FF, 0x245BBC),
+            new("Deep Sea", true, "Arial", 0x061F24, 0x0F343A, 0x62E5E5, 0x006A71),
+            new("Copper", true, "Trebuchet MS", 0x241C16, 0x37291F, 0xF6B27E, 0x924C20),
+            new("Neon Plum", true, "Verdana", 0x220C29, 0x381940, 0xF39AFF, 0x883599),
+            new("Graphite", true, "Georgia", 0x191919, 0x282828, 0xDDDDDD, 0x575757),
+            new("Lime", true, "Tahoma", 0x151C0A, 0x243216, 0xC0F064, 0x4C670D),
+            new("Twilight", true, "Calibri", 0x16162D, 0x242546, 0xB0B3FF, 0x5250AD),
+            new("Garnet", true, "Arial", 0x220910, 0x40141E, 0xFF99AC, 0xA21A3B),
+            new("Storm", true, "Segoe UI", 0x152125, 0x233338, 0x95D9EB, 0x306277),
+            new("Bonfire", true, "Cambria", 0x261506, 0x3D250E, 0xFFB067, 0xA24509),
+            new("Aurora", true, "Calibri", 0x081C22, 0x122F39, 0x69F8CB, 0x126755),
+            new("Titanium", true, "Arial", 0x16191E, 0x282F39, 0xC3D7F8, 0x485A77),
+            new("Gold Leaf", true, "Verdana", 0x221E11, 0x35301C, 0xFFE38C, 0x795E0A),
+            new("Velvet", true, "Trebuchet MS", 0x1C1223, 0x332139, 0xE3B7FA, 0x72428A),
+            new("OLED", true, "Consolas", 0x000000, 0x090909, 0x60F7FF, 0x004DB5)
+        };
+
+        internal static ThemePreset Resolve(string mode, bool windowsDark) =>
+            All.FirstOrDefault(x => x.Name == mode) ?? All.First(x => x.Dark == (mode == "Windows" && windowsDark));
+
+        internal static Dictionary<string, ThemeOptions> Load(string json)
+        {
+            if (!string.IsNullOrEmpty(json))
+            {
+                try
+                {
+                    var saved = JsonSerializer.Deserialize<Dictionary<string, ThemeOptions>>(json);
+                    if (saved != null) return saved.Where(x => x.Value?.Valid() == true && All.Any(t => t.Name == x.Key))
+                        .ToDictionary(x => x.Key, x => x.Value);
+                }
+                catch (JsonException) { }
+            }
+            return new();
+        }
+    }
+}

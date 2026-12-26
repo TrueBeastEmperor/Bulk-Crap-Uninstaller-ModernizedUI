@@ -4,16 +4,53 @@ A Windows desktop fork of [BCUninstaller 6.3](https://github.com/BCUninstaller/B
 
 ## Choose your appearance
 
-Open **View → Appearance**, choose a theme or font, then close BCUninstaller normally and reopen it. The app saves your choices with the existing portable settings. The new menu uses English labels.
+Open **View → Appearance** and choose a preset from the color swatches. The preview updates as you edit. Select **Save changes**, close BCUninstaller normally, then reopen it to apply the changes throughout the app.
 
-| Theme | What changes |
+Each of the **50 presets** remembers its own edits. You can edit several in one session. **Reset preset** restores only the selected preset. **Cancel** discards all edits from this session.
+
+| Tab | What you can change |
 | --- | --- |
-| Follow Windows (default) | Reads the Windows app color preference at launch. |
-| Light | Dark text, white lists and pale blue-gray panels. |
-| Dark | Dark slate panels with light text, blue selections and color-coded rows matched to the legend and treemap. |
-| Classic | Restores upstream styling and the original **View → Use system theme** option. |
+| Colors | Background, panels and lists, text, links, selection, hover and borders. Selection text switches between black and white for contrast. |
+| Categories | Six status colors shared by the list, legend and treemap. The existing color-blind mode has its own palette and takes priority. |
+| Fonts | Choose an installed family, size (8–16 pt) and style separately for the interface, menus and toolbars, list rows and column headers. Reset a role to inherit its default. |
+| Layout | Row, header and toolbar padding, button border thickness, grid lines and alternating row shading. |
 
-**Choose font** opens the Windows font picker for the interface (8–16 pt). **Reset font** restores Segoe UI 10 pt in the modern themes or the original default in Classic. Large fonts can crowd fixed-size dialogs. Windows High Contrast takes precedence over modern colors. System dialogs, helper programs and some native controls retain Windows styling.
+**Follow Windows** chooses Light or Dark at startup. **Classic** restores the upstream controls, the original **View → Use system theme** option and a separate interface font. Windows High Contrast overrides preset colors. Large fonts can crowd fixed-size dialogs. Native dialogs and helper programs retain their own styling. The editor uses English labels.
+
+The contrast indicator warns when preset text, links or selections drop below 4.5∶1. The preview is a sample. Native controls and the separate color-blind palette may render differently.
+
+<details>
+<summary>Browse all 25 light and 25 dark presets</summary>
+
+| Light preset | Default font | Dark preset | Default font |
+| --- | --- | --- | --- |
+| Light | Segoe UI | Dark | Segoe UI |
+| Porcelain | Calibri | Midnight | Calibri |
+| Linen | Georgia | Espresso | Georgia |
+| Mint | Verdana | Evergreen | Verdana |
+| Lilac | Segoe UI | Amethyst | Segoe UI |
+| Coral | Trebuchet MS | Ember | Trebuchet MS |
+| Glacier | Tahoma | Polar Night | Tahoma |
+| Sage | Cambria | Pine | Cambria |
+| Buttercream | Calibri | Amber Terminal | Consolas |
+| Rosewater | Segoe UI | Mulberry | Segoe UI |
+| Blueprint | Consolas | Cobalt | Consolas |
+| Sea Glass | Arial | Deep Sea | Arial |
+| Sandstone | Trebuchet MS | Copper | Trebuchet MS |
+| Orchid | Verdana | Neon Plum | Verdana |
+| Newsprint | Georgia | Graphite | Georgia |
+| Pistachio | Tahoma | Lime | Tahoma |
+| Periwinkle | Calibri | Twilight | Calibri |
+| Cherry | Arial | Garnet | Arial |
+| Harbor | Segoe UI | Storm | Segoe UI |
+| Apricot | Cambria | Bonfire | Cambria |
+| Eucalyptus | Calibri | Aurora | Calibri |
+| Silver | Arial | Titanium | Arial |
+| Honey | Verdana | Gold Leaf | Verdana |
+| Iris | Trebuchet MS | Velvet | Trebuchet MS |
+| Ink | Consolas | OLED | Consolas |
+
+</details>
 
 ## Build this fork
 
