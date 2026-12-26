@@ -1,14 +1,18 @@
 # Bulk Crap Uninstaller · Modern UI
 
-**[Download BCUninstaller Modern UI 6.3.0 for Windows x64 (.exe, 65 MiB)](https://github.com/TrueBeastEmperor/Bulk-Crap-Uninstaller-ModernizedUI/releases/download/v6.3.0-modern.1/BCUninstaller-ModernUI-6.3.0-Setup.exe)**
+**[Download BCUninstaller Modern UI 6.3.0 revision 2 for Windows x64 (.exe, 68 MiB)](https://github.com/TrueBeastEmperor/Bulk-Crap-Uninstaller-ModernizedUI/releases/download/v6.3.0-modern.2/BCUninstaller-ModernUI-6.3.0-Modern2-Setup.exe)**
 
-Requires Windows 10 or 11 on an x64 PC. Setup installs Modern UI in a separate folder and includes the .NET 8 Desktop Runtime. The installer is unsigned and has not been tested on Windows. [Release notes and SHA-256 checksum](https://github.com/TrueBeastEmperor/Bulk-Crap-Uninstaller-ModernizedUI/releases/tag/v6.3.0-modern.1)
+Requires Windows 10 or 11 on an x64 PC. Setup installs Modern UI in a separate folder and includes the .NET 8 Desktop Runtime. The installer is unsigned. Close any running copy before installing. [Release notes and SHA-256 checksum](https://github.com/TrueBeastEmperor/Bulk-Crap-Uninstaller-ModernizedUI/releases/tag/v6.3.0-modern.2)
 
 A Windows desktop fork of [BCUninstaller 6.3](https://github.com/BCUninstaller/Bulk-Crap-Uninstaller) with appearance changes only. Scanning, uninstall commands, cleanup, permissions and the update mechanism follow upstream.
 
+Revision 2 adds slim dividers between apps, marked group headings and a selection indicator. It also introduces a new startup screen, rounded sidebar panels and buttons, themed progress indicators and improved contrast for inactive lists and leftover rows. On Windows 11 the app also requests rounded window frames.
+
+[Windows setup checks](https://github.com/TrueBeastEmperor/Bulk-Crap-Uninstaller-ModernizedUI/actions/runs/51996881494) run on Windows Server 2022. They cover silent installation, launch and shutdown, switching themes, all 75 presets, custom fonts and reset. The runners have .NET already installed and skip the welcome wizard. The workflow saves screenshots for visual review. [Run the checks again](https://github.com/TrueBeastEmperor/Bulk-Crap-Uninstaller-ModernizedUI/actions/workflows/windows-setup.yml) · [Installer source](installer/modern)
+
 ## Choose your appearance
 
-Open **View → Appearance**, select **Popular dark**, **Original dark** or **Light presets** in the first dropdown, then choose a palette in the second. The preview updates as you edit. Select **Save changes**, close BCUninstaller normally, then reopen it to apply the changes throughout the app.
+Open **View → Appearance**, select **Popular dark**, **Original dark** or **Light presets** in the first dropdown, then choose a palette in the second. The preview updates as you edit. Select **Apply changes** to update the open window immediately. No restart is required.
 
 Each of the **75 presets** remembers its own edits. You can edit several in one session. **Reset preset** restores only the selected preset. **Cancel** discards all edits from this session.
 
@@ -16,10 +20,10 @@ Each of the **75 presets** remembers its own edits. You can edit several in one 
 | --- | --- |
 | Colors | Background, panels and lists, text, links, selection, hover and borders. Selection text switches between black and white for contrast. |
 | Categories | Six status colors shared by the list, legend and treemap. The existing color-blind mode has its own palette and takes priority. |
-| Fonts | Choose an installed family, size (8–16 pt) and style separately for the interface, menus and toolbars, list rows and column headers. Reset a role to inherit its default. |
-| Layout | Row, header and toolbar padding, button border thickness, grid lines and alternating row shading. |
+| Fonts | Choose an installed family, size (8–16 pt) and bold or italic styling separately for the interface, menus and toolbars, list rows and column headers. Reset a role to inherit its default. |
+| Layout | Slim app separators, row, header and toolbar padding, button border thickness, grid lines and alternating row shading. Full grid lines take precedence over separators. |
 
-**Follow Windows** chooses Light or Dark at startup. **Classic** restores the upstream controls, the original **View → Use system theme** option and a separate interface font. Windows High Contrast overrides preset colors. Large fonts can crowd fixed-size dialogs. Native dialogs and helper programs retain their own styling. The editor uses English labels.
+**Follow Windows** chooses Light or Dark at startup. **Classic** uses Windows colors, the original **View → Use system theme** option and a separate interface font. Windows High Contrast overrides preset colors. Large fonts can crowd fixed-size dialogs. Native dialogs and helper programs retain their own styling. The editor uses English labels.
 
 The contrast indicator warns when preset text, links or selections drop below 4.5∶1. The preview is a sample. Native controls and the separate color-blind palette may render differently.
 
