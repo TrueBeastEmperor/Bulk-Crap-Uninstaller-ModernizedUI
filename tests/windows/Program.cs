@@ -77,6 +77,7 @@ internal static class Probe
                 int Expected(string key) => (int)Property(target!, key) | unchecked((int)0xff000000);
                 Check(main.BackColor.ToArgb() == Expected("Background") && listView.BackColor.ToArgb() == Expected("Panel"), "Main view mismatch");
                 Check(view.Enabled && main.Visible, "Main menu unavailable after Apply");
+                Check(!((Color)Property(listView, "RowSeparator")).IsEmpty && !((Color)Property(listView, "RowAccent")).IsEmpty, "Missing app list styling");
                 Console.WriteLine("PASS live main window switch to " + target);
                 using var screen = new Bitmap(main.Width, main.Height);
                 using (var graphics = Graphics.FromImage(screen)) graphics.CopyFromScreen(main.Location, Point.Empty, screen.Size);

@@ -209,6 +209,13 @@ namespace BulkCrapUninstaller
                     list.Font = ListFont ?? Control.DefaultFont;
                     list.BackColor = Surface;
                     list.GridLines = !Modern || Options.GridLines;
+                    if (list.FindForm() is Forms.MainWindow window && list == window.uninstallerObjectListView)
+                    {
+                        list.RowAccent = Modern ? Accent : Color.Empty;
+                        list.RowSeparator = Modern && Options.Separators && !Options.GridLines
+                            ? Color.FromArgb(130, Edge) : Color.Empty;
+                        list.CellPadding = Modern ? new Rectangle(list.LogicalToDeviceUnits(7), 0, list.LogicalToDeviceUnits(4), 0) : null;
+                    }
                     list.UseAlternatingBackColors = Options.Stripes;
                     list.AlternateRowBackColor = ThemeOptions.Rgb(ThemeOptions.Blend(Surface, Hover, 45));
                     list.BorderStyle = BorderStyle.None;

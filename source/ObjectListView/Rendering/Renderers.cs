@@ -1638,6 +1638,8 @@ namespace BrightIdeasSoftware {
             }
 
             offset = DrawImage(g, r, GetImageSelector());
+            if (offset > 0 && ColumnIsPrimary && !ListView.RowAccent.IsEmpty)
+                offset += ListView.LogicalToDeviceUnits(5);
             r.X += offset;
             r.Width -= offset;
 

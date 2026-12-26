@@ -1210,6 +1210,12 @@ namespace BrightIdeasSoftware
         }
         private Rectangle? cellPadding;
 
+        [DefaultValue(typeof(Color), "Empty")]
+        public Color RowSeparator { get; set; } = Color.Empty;
+
+        [DefaultValue(typeof(Color), "Empty")]
+        public Color RowAccent { get; set; } = Color.Empty;
+
         /// <summary>
         /// Gets or sets how cells will be vertically aligned by default.
         /// </summary>
@@ -6422,6 +6428,21 @@ namespace BrightIdeasSoftware
                 if (area.Width <= 0 || area.Height <= 0 || !graphics.IsVisible(area)) continue;
                 graphics.FillRectangle(background, area);
                 area.Inflate(-LogicalToDeviceUnits(7), 0);
+                if (!RowAccent.IsEmpty && area.Width > 40)
+                {
+                    using var marker = new SolidBrush(RowAccent);
+                    graphics.FillRectangle(marker, area.Left, area.Top + area.Height / 4,
+                        LogicalToDeviceUnits(3), area.Height / 2);
+                    area.X += LogicalToDeviceUnits(9);
+                    area.Width -= LogicalToDeviceUnits(9);
+                    int start = area.X + TextRenderer.MeasureText(graphics, group.Header, Font).Width + LogicalToDeviceUnits(10);
+                    if (start < area.Right)
+                    {
+                        using var rule = new Pen(Color.FromArgb(75, RowAccent));
+                        int middle = area.Top + area.Height / 2;
+                        graphics.DrawLine(rule, start, middle, area.Right, middle);
+                    }
+                }
                 if (area.Width > 0)
                     TextRenderer.DrawText(graphics, group.Header, Font, area, ForeColor,
                         TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
@@ -11453,6 +11474,33 @@ namespace BrightIdeasSoftware
             if (DropSink != null)
             {
                 DropSink.DrawFeedback(g, contentRectangle);
+            }
+
+            // Decorate only rows Windows repainted. Use the viewport edges even
+            // when the user has horizontally scrolled the list.
+            if (View == View.Details && (!RowSeparator.IsEmpty || !RowAccent.IsEmpty))
+            {
+                using var rule = new Pen(RowSeparator);
+                using var marker = new Pen(SelectedForeColorOrDefault, LogicalToDeviceUnits(3))
+                {
+                    StartCap = System.Drawing.Drawing2D.LineCap.Round,
+                    EndCap = System.Drawing.Drawing2D.LineCap.Round
+                };
+                int inset = LogicalToDeviceUnits(8);
+                foreach (var item in itemsThatWereRedrawn)
+                {
+                    var row = item.Bounds;
+                    if (row.Height <= 0 || !row.IntersectsWith(contentRectangle)) continue;
+                    if (!RowSeparator.IsEmpty && contentRectangle.Width > 2 * inset)
+                        g.DrawLine(rule, contentRectangle.Left + inset, row.Bottom - 1,
+                            contentRectangle.Right - inset, row.Bottom - 1);
+                    if (item.Selected && !RowAccent.IsEmpty)
+                    {
+                        marker.Color = Focused ? SelectedForeColorOrDefault : RowAccent;
+                        int x = contentRectangle.Left + LogicalToDeviceUnits(3);
+                        g.DrawLine(marker, x, row.Top + row.Height / 4, x, row.Bottom - row.Height / 4);
+                    }
+                }
             }
 
             // Draw our item and subitem decorations

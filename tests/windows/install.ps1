@@ -4,7 +4,7 @@ New-Item -ItemType Directory -Force evidence | Out-Null
 $setup = "$env:RUNNER_TEMP\setup.exe"
 $url = 'https://github.com/TrueBeastEmperor/Bulk-Crap-Uninstaller-ModernizedUI/releases/download/v6.3.0-modern.2/BCUninstaller-ModernUI-6.3.0-Modern2-Setup.exe'
 curl.exe -fsSL --retry 3 $url -o $setup
-if ($LASTEXITCODE -or (Get-FileHash $setup).Hash -ne '454d8cbb9e243770c6fa2db1cb23ce1816560e9dfdcafaa067a3a1c3ede691d4') { throw 'Incorrect release asset' }
+if ($LASTEXITCODE -or (Get-FileHash $setup).Hash -ne '21d75d6700b109b8ea88f2acffebf1fca2e6187a41d6f90dc552fa6051fb52dd') { throw 'Incorrect release asset' }
 $dir = "$env:ProgramFiles\BCUninstaller Modern UI"
 $exe = "$dir\BCUninstaller.exe"
 if (Test-Path $exe) { throw 'Expected a clean runner' }

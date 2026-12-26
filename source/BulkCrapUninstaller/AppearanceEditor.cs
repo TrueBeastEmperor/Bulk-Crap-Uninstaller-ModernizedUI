@@ -23,6 +23,7 @@ namespace BulkCrapUninstaller
         private readonly CheckBox[] _bold = new CheckBox[4], _italic = new CheckBox[4];
         private readonly Button[] _resetFont = new Button[4];
         private readonly NumericUpDown[] _sizes = new NumericUpDown[4];
+        private readonly CheckBox _separators = new() { Text = "Slim app separators", AutoSize = true };
         private readonly CheckBox _lines = new() { Text = "Grid lines", AutoSize = true };
         private readonly CheckBox _stripes = new() { Text = "Alternate row shading", AutoSize = true };
         private readonly string[] _roles = { "Interface", "Menus and toolbars", "List rows", "Column headers" };
@@ -137,7 +138,8 @@ namespace BulkCrapUninstaller
                 Row(spacing, sizes[i].Item1, size);
                 size.ValueChanged += UpdateLayout;
             }
-            spacing.Controls.AddRange(new Control[] { _lines, _stripes });
+            spacing.Controls.AddRange(new Control[] { _separators, _lines, _stripes });
+            _separators.CheckedChanged += UpdateLayout;
             _lines.CheckedChanged += UpdateLayout;
             _stripes.CheckedChanged += UpdateLayout;
             _sample.AutoScroll = true;
@@ -239,6 +241,7 @@ namespace BulkCrapUninstaller
             _sizes[1].Value = Current.HeaderPadding;
             _sizes[2].Value = Current.ToolPadding;
             _sizes[3].Value = Current.ButtonBorder;
+            _separators.Checked = Current.Separators;
             _lines.Checked = Current.GridLines;
             _stripes.Checked = Current.Stripes;
             for (int i = 0; i < _tabs.TabCount; i++) _tabs.TabPages[i].Controls[0].Enabled = !Classic || i == 2;
@@ -256,6 +259,7 @@ namespace BulkCrapUninstaller
             Current.HeaderPadding = (int)_sizes[1].Value;
             Current.ToolPadding = (int)_sizes[2].Value;
             Current.ButtonBorder = (int)_sizes[3].Value;
+            Current.Separators = _separators.Checked;
             Current.GridLines = _lines.Checked;
             Current.Stripes = _stripes.Checked;
             Changed();
@@ -336,6 +340,11 @@ namespace BulkCrapUninstaller
                 using var brush = new SolidBrush(back);
                 g.FillRectangle(brush, area);
                 if (grid && Current.GridLines) ControlPaint.DrawBorder(g, area, Current[Tone.Border], ButtonBorderStyle.Solid);
+                else if (grid && Current.Separators)
+                {
+                    using var pen = new Pen(Color.FromArgb(130, Current[Tone.Border]));
+                    g.DrawLine(pen, area.Left + Px(8), area.Bottom - 1, area.Right - Px(8), area.Bottom - 1);
+                }
                 area.Inflate(-Px(8), 0);
                 TextRenderer.DrawText(g, title, font, area, fore, TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
                     TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.PreserveGraphicsTranslateTransform);

@@ -44,10 +44,11 @@ namespace BulkCrapUninstaller
     {
         public int[] Colors { get; set; }
         public string[] Fonts { get; set; } = new[] { "", "", "", "" };
-        public int RowPadding { get; set; } = 10;
-        public int HeaderPadding { get; set; } = 8;
+        public int RowPadding { get; set; } = 17;
+        public int HeaderPadding { get; set; } = 13;
         public int ToolPadding { get; set; } = 2;
         public int ButtonBorder { get; set; } = 1;
+        public bool Separators { get; set; } = true;
         public bool GridLines { get; set; }
         public bool Stripes { get; set; }
         public Color this[Tone tone] => Rgb(Colors[(int)tone]);

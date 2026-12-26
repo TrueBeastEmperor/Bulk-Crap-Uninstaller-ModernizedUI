@@ -23,7 +23,7 @@ jobs:
         shell: pwsh
         run: |
           $dir = "$env:ProgramFiles\BCUninstaller Modern UI"
-          if ((Get-FileHash "$dir\BCUninstaller.dll").Hash -ne '9a4edaa3315786035bf8db11ce8abf31111476b76381e76e4445d1a19b499138') { throw 'Incorrect installed UI assembly' }
+          if ((Get-FileHash "$dir\BCUninstaller.dll").Hash -ne 'ec44a19fec60de0c1d4d338f945fbf2c5e5437074e57d1493ae194e315568b71') { throw 'Incorrect installed UI assembly' }
           dotnet build tests/windows -c Release -o "$env:RUNNER_TEMP/probe"
           if ($LASTEXITCODE) { throw 'Probe build failed' }
           $cases = if ('${{ matrix.check }}' -eq 'main') { 78 } else { 0..77 }
